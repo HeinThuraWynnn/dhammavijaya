@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Dhamma Vijaya · ဓမ္မဝိဇယ",
+  "short_name": "Dhamma Vijaya",
+  "lang": "my",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf6ed",
+  "theme_color": "#faf6ed",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
