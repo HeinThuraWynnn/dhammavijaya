@@ -7,6 +7,7 @@ import type { PracticeSession, PracticeState, PracticeUpdate, Catalogs } from '@
 import { ActiveSession, CompletionCard, formatSessionMinutes } from './ActiveSession';
 import { IconAccount, IconLotus, IconTalks, IconToday } from './Icons';
 import TalkPlayer from './TalkPlayer';
+import MobileBookShelf from './MobileBookShelf';
 import MeritEmblem from './MeritEmblem';
 import { localStorage } from './storage';
 
@@ -114,6 +115,7 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
   const [todayNow, setTodayNow] = useState(() => Date.now());
   const [books, setBooks] = useState<CatalogResult<Catalogs['books']>>();
   const [talks, setTalks] = useState<CatalogResult<Catalogs['youtube']>>();
+  const [talkSection, setTalkSection] = useState<'books' | 'talks'>('talks');
   const [selectedTalk, setSelectedTalk] = useState<Catalogs['youtube'][number] | null>(null);
   const [talkMinimized, setTalkMinimized] = useState(false);
   const talksLabel = language === 'my' ? 'တရားတော်များ' : 'Dhamma talks';
@@ -275,7 +277,15 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
 
         {tab === 'talks' ? <>
           <Text accessibilityRole="header" style={styles.heading}>{talksLabel}</Text>
-          {talks && talks !== 'unavailable' ? <>
+          <View style={styles.choices}>
+            <Pressable accessibilityRole="tab" accessibilityState={{ selected: talkSection === 'books' }} onPress={() => setTalkSection('books')} style={[styles.mode, talkSection === 'books' && styles.selected]}>
+              <Text style={[styles.option, talkSection === 'books' && styles.selectedText]}>{language === 'my' ? 'ဓမ္မစာပေ' : 'Dhamma literature'}</Text>
+            </Pressable>
+            <Pressable accessibilityRole="tab" accessibilityState={{ selected: talkSection === 'talks' }} onPress={() => setTalkSection('talks')} style={[styles.mode, talkSection === 'talks' && styles.selected]}>
+              <Text style={[styles.option, talkSection === 'talks' && styles.selectedText]}>{language === 'my' ? 'ဓမ္မတရားတော်များ' : 'Dhamma talks'}</Text>
+            </Pressable>
+          </View>
+          {talkSection === 'books' ? books && books !== 'unavailable' ? <MobileBookShelf books={books.items} my={language === 'my'} /> : <Text style={styles.muted}>{books ? t.catalogError : t.catalogLoading}</Text> : talks && talks !== 'unavailable' ? <>
             {talks.offline && <Text style={styles.muted}>{t.offline}</Text>}
             {!talks.items.length && <Text style={styles.muted}>{language === 'my' ? 'တရားတော် မရှိသေးပါ။' : 'No talks available yet.'}</Text>}
             {talks.items.map(talk => <Pressable key={talk.id} accessibilityRole="button"
@@ -499,8 +509,8 @@ const styles = StyleSheet.create({
   headerQuiet: { borderBottomColor: 'transparent' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], flexShrink: 1 },
   logo: { width: 40, height: 40 },
-  title: { color: colors.inkPrimary, fontSize: 19, lineHeight: 30, fontWeight: '700' },
-  subtitle: { color: colors.inkSecondary, fontSize: 13, lineHeight: 20 },
+  title: { color: colors.inkPrimary, fontSize: 19, lineHeight: 36, fontWeight: '700' },
+  subtitle: { color: colors.inkSecondary, fontSize: 13, lineHeight: 26 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   headerButton: {
     minWidth: touchTargets.min,
@@ -513,7 +523,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderControl,
     backgroundColor: colors.bgSurface,
   },
-  headerButtonText: { ...typography.bodySmall, lineHeight: 22, color: colors.accentPrimary, fontWeight: '600' },
+  headerButtonText: { ...typography.bodySmall, lineHeight: 27, color: colors.accentPrimary, fontWeight: '600' },
   todayHeader: { gap: spacing[2] },
   todayPill: {
     flexDirection: 'row',
@@ -598,7 +608,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   practiceAction: { backgroundColor: colors.accentLotusStrong },
-  primaryText: { ...typography.body, lineHeight: 24, color: colors.inkInverse, fontWeight: '700', textAlign: 'center' },
+  primaryText: { ...typography.body, lineHeight: 29, color: colors.inkInverse, fontWeight: '700', textAlign: 'center' },
   dimmed: { opacity: 0.6 },
   feedback: { gap: spacing[2], alignItems: 'flex-start' },
   summary: { gap: spacing[3] },
@@ -615,7 +625,12 @@ const styles = StyleSheet.create({
   cardHeading: { ...typography.h3, fontWeight: '700', color: colors.inkPrimary, marginBottom: spacing[1] },
   seed: {
     ...typography.bodySmall,
-    paddingHorizontal: spacing[3],
+    width: '30%',
+    maxWidth: '30%',
+    minHeight: touchTargets.min,
+    justifyContent: 'center',
+    textAlign: 'center',
+    paddingHorizontal: spacing[2],
     paddingVertical: spacing[2],
     borderRadius: radii.md,
     borderWidth: 1,

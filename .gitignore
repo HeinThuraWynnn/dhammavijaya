@@ -1,10 +1,17 @@
 node_modules/
 dist/
 .playwright-mcp/
+.pnpm-store/
 /apps/android/build/
 /artifacts/*.apk
 
 .wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+!.env.example
 
 client_secret_*.apps.googleusercontent.com.json
 .DS_Store

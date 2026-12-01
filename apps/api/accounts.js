@@ -49,10 +49,17 @@ async function issueSession(env, accountId, previous, adminEmail = null) {
 
 export async function sessionAdminEmail(request, env) {
   const session = cookie(request, sessionName);
-  if (!session || !env.ADMIN_GOOGLE_EMAIL) return null;
-  const row = await env.DB.prepare('SELECT admin_email FROM account_sessions WHERE token_hash=? AND expires_at>? AND admin_email=?')
-    .bind(await digest(session), Date.now(), env.ADMIN_GOOGLE_EMAIL).first();
+  const configuredEmail = env.ADMIN_GOOGLE_EMAIL?.trim().toLowerCase();
+  if (!session || !configuredEmail) return null;
+  const row = await env.DB.prepare('SELECT admin_email FROM account_sessions WHERE token_hash=? AND expires_at>? AND LOWER(admin_email)=?')
+    .bind(await digest(session), Date.now(), configuredEmail).first();
   return row?.admin_email;
+}
+
+export async function clearAdminSession(request, env) {
+  const session = cookie(request, sessionName);
+  if (session) await env.DB.prepare('DELETE FROM account_sessions WHERE token_hash = ?').bind(await digest(session)).run();
+  return `${sessionName}=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax`;
 }
 
 async function currentAccount(request, env) {
@@ -173,9 +180,18 @@ export async function accounts(request, env, url) {
       return redirect(mobileReturn + '?code=' + mobileCode, clearState);
     }
     stage = 'session';
-    const verifiedOwner = adminLogin && identity.email_verified === true && typeof identity.email === 'string' &&
-      identity.email.toLowerCase() === env.ADMIN_GOOGLE_EMAIL;
-    const session = await issueSession(env, account.id, cookie(request, sessionName), verifiedOwner ? env.ADMIN_GOOGLE_EMAIL : null);
+    const configuredAdminEmail = env.ADMIN_GOOGLE_EMAIL?.trim().toLowerCase();
+    const verifiedOwner = Boolean(
+      adminLogin &&
+      configuredAdminEmail &&
+      identity.email_verified === true &&
+      typeof identity.email === 'string' &&
+      identity.email.toLowerCase() === configuredAdminEmail
+    );
+    if (adminLogin) {
+      console.info({ event: verifiedOwner ? 'admin_login_succeeded' : 'admin_login_denied', mode: 'google' });
+    }
+    const session = await issueSession(env, account.id, cookie(request, sessionName), verifiedOwner ? configuredAdminEmail : null);
     return redirect(adminLogin ? (verifiedOwner ? '/admin' : '/admin?denied=1') : '/', [...clearState, [sessionName, session, sessionAge]]);
   } catch {
     console.warn({ event: 'login_failed', provider, stage });

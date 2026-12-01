@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StatusBar as RNStatusBar, StyleSheet, Text, View } from 'react-native';
+import { Linking, Image, Platform, Pressable, ScrollView, StatusBar as RNStatusBar, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { digestStringAsync, CryptoDigestAlgorithm, getRandomBytesAsync } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { localDay, colors, radii, spacing, touchTargets, typography } from '@repo/shared';
 
+import { ProviderMark } from './ProviderMark';
 import { importGuestDay } from './storage';
 
 type StoredSession = { token: string; importDay?: string };
@@ -22,8 +23,15 @@ async function finishImport(session: StoredSession, account: Account) {
   await SecureStore.setItemAsync(sessionKey, session.token);
 }
 
+const welcome = {
+  my: { heading: 'တရားအားထုတ်မှု စတင်ရန်', hint: 'စိတ်အေးချမ်းစွာ အားထုတ်ကြပါစို့။', or: 'သို့မဟုတ်', guest: 'အကောင့်မလိုဘဲ ဆက်သုံးမည်', note: 'မှတ်တမ်းများကို ဤစက်ထဲတွင်သာ သိမ်းဆည်းထားပါမည်။', prefix: '', settings: 'အက်ပ် ဆက်တင်များ' },
+  en: { heading: 'Begin practice', hint: 'Take a quiet moment to begin.', or: 'or', guest: 'Guest', prefix: 'Continue as ', note: 'Practice and merit records remain stored locally on this device.', settings: 'App settings' },
+};
+function signupDay() { return localDay(Date.now()); }
+
 const sessionKey = 'dhammavijaya-facebook-session';
 type Provider = 'google' | 'facebook';
+const providers = ['google', 'facebook'] as const;
 
 type Account = { id: string; display_name: string };
 type Session = { account: Account | null; facebookEnabled: boolean; googleEnabled: boolean };
@@ -97,7 +105,7 @@ export default function AccountEntry({ origin, children }: {
       if (!response.ok) throw new Error('Login exchange failed');
       const { token, newAccount } = await response.json();
       if (typeof token !== 'string') throw new Error('Login token missing');
-      const session: StoredSession = { token, importDay: !account && newAccount === true ? localDay(Date.now()) : undefined };
+      const session: StoredSession = { token, importDay: !account && newAccount === true ? signupDay() : undefined };
       await SecureStore.setItemAsync(sessionKey, JSON.stringify(session));
       const current = await sessionInfo(origin, token);
       if (!current.account) throw new Error('Account not found');
@@ -133,8 +141,11 @@ export default function AccountEntry({ origin, children }: {
 
   if (!splash && enter) return children(account, () => { setError(''); setEnter(false); });
 
+  const copy = welcome[my ? 'my' : 'en'];
   return <ScrollView contentInsetAdjustmentBehavior="automatic" style={styles.screen} contentContainerStyle={styles.page}>
     <StatusBar style="dark" />
+    {!splash && <Pressable accessibilityRole="button" accessibilityLabel={copy.settings} style={styles.settings} onPress={() => void Linking.openSettings().catch(() => setError('settings'))}><Text style={styles.gear}>⚙</Text></Pressable>}
+    <View style={splash ? styles.splashBrand : styles.brand}>
     <Image source={require('../web/public/icon-192.png')} style={styles.logo} accessible={false} />
     {splash && <View style={styles.portraitFrame}>
       <Image source={require('../web/public/sayadaw-u-pandita.jpg')} style={styles.portrait}
@@ -142,11 +153,15 @@ export default function AccountEntry({ origin, children }: {
     </View>}
     <Text accessibilityRole="header" style={styles.title}>ဓမ္မဝိဇယ</Text>
     <Text style={styles.subtitle}>Dhamma Vijaya</Text>
+    {!splash && <>
+      <Text accessibilityRole="header" style={[styles.heading, styles.welcomeHeading]}>{account?.display_name ?? copy.heading}</Text>
+      {!account && <Text style={styles.note}>{copy.hint}</Text>}
+    </>}
+    </View>
     {splash ? <View style={styles.dedicationCopy}>
       <Text style={styles.descriptionEn}>In grateful remembrance of Sayadaw U Pandita,{'\n'}we offer Dhamma Vijaya as a gift of Dhamma.</Text>
       <Text style={styles.description}>ကျေးဇူးတော်ရှင် ပဏ္ဍိတာရာမ ဆရာတော်ဘုရားကြီး၏{'\n'}ဂုဏ်ကျေးဇူးတော်များကို အောက်မေ့လျက်{'\n'}ဓမ္မဒါန ဓမ္မဝိဇယ အက်ပလီကေးရှင်း</Text>
     </View> : <View style={styles.actions}>
-      <Text accessibilityRole="header" style={styles.heading}>{account?.display_name ?? label('တရားအားထုတ်မှု စတင်ရန်', 'Begin practice')}</Text>
       {account ? (
         <>
           <Pressable accessibilityRole="button" disabled={busy || restoring} style={styles.primary} onPress={() => setEnter(true)}>
@@ -158,21 +173,24 @@ export default function AccountEntry({ origin, children }: {
         </>
       ) : (
         <>
-          <Pressable accessibilityRole="button" disabled={busy || restoring} style={styles.primary} onPress={() => setEnter(true)}>
-            <Text style={styles.primaryLabel}>{label('အကောင့်မလိုဘဲ ဆက်သုံးမည်', 'Continue without account')}</Text>
+          <View style={styles.row}>
+            {providers.map(provider => {
+              const name = provider === 'google' ? 'Google' : 'Facebook';
+              return <Pressable key={provider} accessibilityRole="button" accessibilityLabel={my ? name + ' ဖြင့် ဝင်မည်' : 'Continue with ' + name}
+                accessibilityState={{ disabled: busy || restoring, busy }} disabled={busy || restoring}
+                style={[styles.social, (busy || restoring) && styles.disabled]} onPress={() => void signIn(provider)}>
+                <ProviderMark google={provider === 'google'} /><Text style={styles.providerText}>{name}</Text>
+              </Pressable>;
+            })}
+          </View>
+          <View style={styles.row}><View style={styles.line}/><Text style={styles.note}>{copy.or}</Text><View style={styles.line}/></View>
+          <Pressable accessibilityRole="button" disabled={busy || restoring} style={styles.secondary} onPress={() => setEnter(true)}>
+            <Text style={styles.secondaryLabel}>{copy.prefix}<Text style={!my && styles.underline}>{copy.guest}</Text></Text>
           </Pressable>
-          <Text style={styles.note}>{label('မှတ်တမ်းများကို ဤစက်ထဲတွင်သာ သိမ်းဆည်းထားပါမည်။', 'Practice and merit records remain stored locally on this device.')}</Text>
-          <Pressable accessibilityRole="button" disabled={busy || restoring} style={styles.outlined}
-            onPress={() => void signIn('google')}>
-            <Text style={styles.outlinedLabel}>{(busy || restoring) ? label('ခဏစောင့်ပါ…', 'Please wait…') : label('Google ဖြင့် ဝင်မည်', 'Continue with Google')}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" disabled={busy || restoring} style={styles.outlined}
-            onPress={() => void signIn('facebook')}>
-            <Text style={styles.outlinedLabel}>{label('Facebook ဖြင့် ဝင်မည်', 'Continue with Facebook')}</Text>
-          </Pressable>
+          <Text style={styles.note}>{copy.note}</Text>
         </>
       )}
-      {error !== '' && <Text accessibilityRole="alert" style={styles.errorText}>{error === 'unavailable'
+      {error !== '' && <Text accessibilityRole="alert" style={styles.errorText}>{error === 'settings' ? label('ဆက်တင်များ ဖွင့်မရပါ။', 'Unable to open settings.') : error === 'unavailable'
         ? label('ဤဝန်ဆောင်မှုဖြင့် ဝင်ရောက်မှုကို ဖွင့်မထားသေးပါ။', 'This login method is unavailable.')
         : error === 'signout' ? label('အကောင့်မှ ထွက်၍ မရပါ။ ပြန်စမ်းပါ။', 'Unable to sign out. Try again.')
           : label('အကောင့်ဝင်၍ မရပါ။ ပြန်စမ်းပါ။', 'Sign-in failed. Try again.')}</Text>}
@@ -196,7 +214,18 @@ const styles = StyleSheet.create({
     paddingBottom: spacing[8],
     gap: spacing[3],
   },
-  logo: { width: 56, height: 56 },
+  logo: { width: 96, height: 96 },
+  settings: { alignSelf: 'flex-end', minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' },
+  gear: { fontSize: 22, color: colors.inkSecondary },
+  brand: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 18, gap: 4 },
+  splashBrand: { alignItems: 'center', gap: 8 },
+  welcomeHeading: { marginTop: 28 },
+  row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  line: { flex: 1, height: 1, backgroundColor: colors.borderSubtle },
+  social: { flex: 1, minHeight: 54, padding: 6, borderRadius: 16, borderWidth: 1, borderColor: colors.borderControl, backgroundColor: colors.bgSurface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  disabled: { opacity: 0.65 },
+  providerText: { flexShrink: 1, ...typography.bodySmall, fontWeight: '600', color: colors.inkPrimary },
+  underline: { textDecorationLine: 'underline' },
   portraitFrame: {
     padding: spacing[2],
     backgroundColor: colors.bgSurface,
@@ -206,8 +235,8 @@ const styles = StyleSheet.create({
   },
   portrait: { width: 156, height: 228, borderRadius: radii.lg },
   dedicationCopy: { gap: spacing[3], marginTop: spacing[2], maxWidth: 340 },
-  title: { fontSize: 26, lineHeight: 40, color: colors.inkPrimary, fontWeight: '700', textAlign: 'center' },
-  subtitle: { fontSize: 16, lineHeight: 24, color: colors.inkSecondary },
+  title: { fontSize: 26, lineHeight: 50, color: colors.inkPrimary, fontWeight: '700', textAlign: 'center' },
+  subtitle: { fontSize: 16, lineHeight: 30, color: colors.inkSecondary },
   descriptionEn: { ...typography.caption, color: colors.inkSecondary, textAlign: 'center' },
   description: { ...typography.bodySmall, color: colors.inkSecondary, textAlign: 'center' },
   heading: { ...typography.h2, fontWeight: '700', color: colors.inkPrimary, textAlign: 'center' },
@@ -233,7 +262,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   outlinedLabel: { ...typography.bodySmall, lineHeight: 24, fontWeight: '600', color: colors.inkPrimary, textAlign: 'center' },
-  secondary: { minHeight: touchTargets.min, padding: spacing[2], justifyContent: 'center' },
+  secondary: { minHeight: 48, padding: spacing[2], justifyContent: 'center' },
   secondaryLabel: { ...typography.bodySmall, fontWeight: '600', color: colors.accentPrimary, textAlign: 'center' },
   errorText: { ...typography.bodySmall, color: colors.statusDanger, textAlign: 'center' },
 });

@@ -1,0 +1,10 @@
+# Dhamma Vijaya — Local Development Environment Template
+# Copy this file to .dev.vars (gitignored) at the repository root and set your own password.
+# NEVER commit .dev.vars or real credentials.
+
+# Required for local Content Studio (/admin) in Vite dev/preview on loopback:
+LOCAL_ADMIN_PASSWORD=replace-with-local-dev-password
+
+# Optional local Worker/OAuth testing variables (do not put production secrets in git):
+# FACEBOOK_AUTH_ORIGIN=http://127.0.0.1:8787
+# ADMIN_GOOGLE_EMAIL=

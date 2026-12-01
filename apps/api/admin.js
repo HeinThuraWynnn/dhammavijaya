@@ -1,64 +1,73 @@
-import { sessionAdminEmail } from './accounts.js';
+import { clearAdminSession, sessionAdminEmail } from './accounts.js';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import teachingsCatalog from '../../content/teachings/catalog.json' with { type: 'json' };
+import { adminCopy, escapeHtml, renderAdminShell, renderLoginScreen, safeUrl } from './admin-ui.js';
+import { renderBookEditor, renderBookList, renderOverview, renderTalkEditor, renderTalkList } from './admin-views.js';
 
-const escape = value => String(value).replace(/[&<>"']/g, char => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-})[char]);
 const headers = {
   'Content-Type': 'text/html; charset=utf-8',
   'Cache-Control': 'no-store',
-  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'same-origin',
 };
+const pdfHeaders = {
+  'Content-Type': 'application/pdf',
+  'Content-Disposition': 'inline',
+  'Cache-Control': 'no-store',
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'self'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
+const jwksCache = new Map();
 const collections = ['myanmar', 'english'];
 const statuses = ['draft', 'preview', 'published'];
 const formats = { video: /^[\w-]{11}$/, playlist: /^[\w-]{10,100}$/, channel: /^UC[\w-]{22}$/ };
-const reply = (message, status) => new Response(escape(message), { status, headers });
+const reply = (message, status) => new Response(escapeHtml(message), { status, headers });
+
+function inferEnvironment(url) {
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) return 'Local Worker';
+  if (url.hostname.endsWith('.workers.dev')) return 'Cloudflare Workers';
+  return 'Production';
+}
+
+function getTeachingsSummary() {
+  if (!Array.isArray(teachingsCatalog)) return { count: null, published: 0 };
+  const published = teachingsCatalog.filter(
+    item => item?.status === 'published' && item?.review === 'approved' && item?.permission === 'approved',
+  ).length;
+  return { count: teachingsCatalog.length, published };
+}
 
 async function adminEmail(request, env) {
-  const issuer = env.ADMIN_ACCESS_ISSUER;
+  const issuer = env.ADMIN_ACCESS_ISSUER?.trim().replace(/\/+$/, '');
   if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer ?? '') || !env.ADMIN_ACCESS_AUD) return null;
   const token = request.headers.get('Cf-Access-Jwt-Assertion');
   if (!token) return null;
   try {
-    const keys = createRemoteJWKSet(new URL('/cdn-cgi/access/certs', issuer));
+    let keys = jwksCache.get(issuer);
+    if (!keys) {
+      keys = createRemoteJWKSet(new URL('/cdn-cgi/access/certs', issuer));
+      jwksCache.set(issuer, keys);
+    }
     const { payload } = await jwtVerify(token, keys, {
       issuer, audience: env.ADMIN_ACCESS_AUD, algorithms: ['RS256'],
       requiredClaims: ['exp', 'sub', 'email'],
     });
-    if (typeof payload.email !== 'string') return null;
-    const email = payload.email.toLowerCase();
-    const admins = (env.ADMIN_EMAILS ?? '').toLowerCase().split(',').map(value => value.trim());
-    return admins.includes(email) ? email : null;
+    if (typeof payload.sub !== 'string' || !payload.sub || typeof payload.email !== 'string') return null;
+    const email = payload.email.trim().toLowerCase();
+    if (!email.includes('@')) return null;
+    const admins = (env.ADMIN_EMAILS ?? '').toLowerCase().split(',').map(value => value.trim()).filter(Boolean);
+    if (!admins.includes(email)) {
+      console.warn({ event: 'admin_access_denied', mode: 'access', reason: 'email_not_allowlisted' });
+      return null;
+    }
+    return email;
   } catch {
+    console.warn({ event: 'admin_access_denied', mode: 'access', reason: 'invalid_jwt' });
     return null;
   }
-}
-
-function input(label, name, value = '', type = 'text', required = true) {
-  return `<label>${label}<input name="${name}" type="${type}" value="${escape(value)}" ${required ? 'required' : ''}></label>`;
-}
-
-function select(label, name, choices, value) {
-  return `<label>${label}<select name="${name}">${choices.map(choice =>
-    `<option${choice === value ? ' selected' : ''}>${escape(choice)}</option>`).join('')}</select></label>`;
-}
-
-function form(kind, row = {}) {
-  const id = row.id ? `<input type="hidden" name="id" value="${escape(row.id)}">` : (kind === 'books' ? '' : input('Record ID', 'id'));
-  const fields = kind === 'books'
-    ? select('Collection', 'collection', collections, row.collection) + input('Number', 'number', row.number) +
-       `<label>${row.id ? 'Add or replace PDF / EPUB' : 'PDF file'}<input type="file" name="file" accept="${row.id ? '.pdf,.epub' : '.pdf'}" ${row.id ? '' : 'required'}></label>
-      ${row.id ? '<small>Files: PDF' + (row.epub_key ? ', EPUB' : '') + '</small>' : ''}<output role="status"></output>`
-    : select('Source type', 'kind', Object.keys(formats), row.kind) + input('YouTube ID', 'youtube_id', row.youtube_id);
-  return `<form method="post" action="/admin/${kind}" ${kind === 'books' ? 'data-book' : ''}><input type="hidden" name="operation" value="${row.id ? 'edit' : 'add'}">${id}${fields}
-    ${input('Title', 'title', row.title, 'text', kind !== 'books')}${input('Position', 'position', row.position ?? 0, 'number')}
-    ${select('Status', 'status', statuses, row.status)}<button>Save</button></form>`;
-}
-
-function section(label, kind, rows) {
-  return `<section><h2>${label}</h2><details><summary>Add entry</summary>${form(kind)}</details>
-    ${rows.map(row => `<details><summary>${escape(row.title || row.id)} <small>${escape(row.status)}</small></summary>${form(kind, row)}</details>`).join('')}</section>`;
 }
 
 async function save(request, env, path, email) {
@@ -167,51 +176,224 @@ async function save(request, env, path, email) {
     }
   }
   console.info({ event: 'admin_catalog_saved', admin: email, catalog: path, id, status });
-  if (upload) return new Response(null, { status: 204, headers });
-  return new Response(null, { status: 303, headers: { ...headers, Location: '/admin?saved=1' } });
+  const savedLocation = safeUrl(
+    `${path === '/admin/books' ? '/admin/books' : '/admin/talks'}/${encodeURIComponent(id)}`,
+    { saved: '1', lang: read('return_lang') === 'my' ? 'my' : undefined },
+  );
+  if (upload) return new Response(null, { status: 204, headers: { ...headers, 'X-Saved-Location': savedLocation } });
+  return new Response(null, { status: 303, headers: { ...headers, Location: savedLocation } });
 }
 
 export async function admin(request, env, path) {
+  if (env.LOCAL_ADMIN_PASSWORD) {
+    console.warn({ event: 'admin_local_password_ignored_in_worker' });
+  }
   let email = await adminEmail(request, env);
-  if (!env.ADMIN_ACCESS_ISSUER && !env.ADMIN_ACCESS_AUD && env.ADMIN_GOOGLE_EMAIL &&
-      new URL(request.url).origin === env.FACEBOOK_AUTH_ORIGIN) {
+  let authMode = email ? 'access' : null;
+  const url = new URL(request.url);
+  const lang = url.searchParams.get('lang') === 'my' ? 'my' : 'en';
+  const configuredAdminEmail = env.ADMIN_GOOGLE_EMAIL?.trim().toLowerCase();
+
+  if (!env.ADMIN_ACCESS_ISSUER && !env.ADMIN_ACCESS_AUD && configuredAdminEmail &&
+      url.origin === env.FACEBOOK_AUTH_ORIGIN) {
     email = await sessionAdminEmail(request, env);
-    if (!email && request.method === 'GET' && ['/admin', '/admin/'].includes(path)) {
-      const query = new URL(request.url).searchParams;
+    if (email) authMode = 'google';
+    if (!email && request.method === 'GET' && (path === '/admin' || path === '/admin/')) {
+      const query = url.searchParams;
       const denied = query.has('denied');
       const step = query.get('step');
       const known = ['invalid_client', 'invalid_grant', 'invalid_request', 'redirect_uri_mismatch', 'exchange', 'profile', 'account', 'session'];
-      const failure = query.get('login') === 'failed' ? '<p>Google sign-in failed (' +
-        (known.includes(step) ? step : 'callback') + '). Start a new sign-in below.</p>' : '';
-      return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Catalog admin</title><h1>Catalog admin</h1>
-        ${failure}${denied ? '<p>This Google account does not have catalog access.</p>' : ''}
-        <a href="/api/v1/auth/google?admin=1">Sign in with Google</a>`, { status: denied ? 403 : 200, headers });
+      let alert = null;
+      if (denied) {
+        alert = { tone: 'error', message: 'This Google account does not have catalog access.' };
+      } else if (query.get('login') === 'failed') {
+        alert = { tone: 'error', message: `Google sign-in failed (${known.includes(step) ? step : 'callback'}). Start a new sign-in below.` };
+      } else if (query.get('login') === 'cancelled') {
+        alert = { tone: 'warning', message: 'Google sign-in was cancelled.' };
+      } else if (query.get('signed_out') === '1') {
+        alert = { tone: 'success', message: (adminCopy[lang] ?? adminCopy.en).signedOutBanner };
+      }
+      const html = renderLoginScreen({
+        lang,
+        requestUrl: request.url,
+        alert,
+        showGoogle: true,
+        environment: inferEnvironment(url),
+      });
+      return new Response(html, { status: denied ? 403 : 200, headers });
     }
   }
-  if (!email) return reply('Admin access required.', 403);
+  if (!email) {
+    console.warn({ event: 'admin_access_denied', path, method: request.method });
+    return reply('Admin access required.', 403);
+  }
 
-  return catalogAdmin(request, env, path, email);
+  return catalogAdmin(request, env, path, email, {
+    authMode,
+    role: authMode === 'access' ? 'Access administrator' : 'Owner account',
+    environment: inferEnvironment(url),
+    storageBackend: 'Cloudflare D1 + R2',
+  });
 }
 
-export async function catalogAdmin(request, env, path, email) {
+export async function catalogAdmin(request, env, path, email, meta = {}) {
+  const url = new URL(request.url);
+  const lang = url.searchParams.get('lang') === 'my' ? 'my' : 'en';
+  const t = adminCopy[lang] ?? adminCopy.en;
+  const keepLang = lang === 'my' ? { lang: 'my' } : {};
+  const authMode = meta.authMode ?? 'local';
+  const environment = meta.environment ?? inferEnvironment(url);
+  const role = meta.role ?? 'Administrator';
+  const storageBackend = meta.storageBackend ?? 'Local catalog';
+
+  if (request.method === 'POST' && path === '/admin/logout') {
+    if (request.headers.get('Origin') !== url.origin) return reply('Invalid request origin.', 403);
+    if (authMode === 'google') {
+      const clearCookie = await clearAdminSession(request, env);
+      const outHeaders = new Headers({ ...headers, Location: safeUrl('/admin', { ...keepLang, signed_out: '1' }) });
+      outHeaders.append('Set-Cookie', clearCookie);
+      return new Response(null, { status: 303, headers: outHeaders });
+    }
+    if (authMode === 'access') {
+      return new Response(null, { status: 303, headers: { ...headers, Location: '/cdn-cgi/access/logout' } });
+    }
+    return new Response(null, { status: 303, headers: { ...headers, Location: safeUrl('/admin', { ...keepLang, signed_out: '1' }) } });
+  }
+
   if (request.method === 'POST' && ['/admin/books', '/admin/youtube'].includes(path)) {
     return save(request, env, path, email);
   }
-  if (!['/admin', '/admin/'].includes(path)) return reply('Not found.', 404);
-  if (request.method !== 'GET') return reply('Method not allowed.', 405);
-  const [books, talks] = await Promise.all([
-    env.DB.prepare('SELECT * FROM books ORDER BY collection, position, id').all(),
-    env.DB.prepare('SELECT * FROM youtube_sources ORDER BY position, id').all(),
-  ]);
-  const saved = new URL(request.url).searchParams.get('saved') === '1';
-  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1"><title>Dhamma Vijaya Admin</title>
-    <script src="/admin-books.js" defer></script><style>
-    body{font:1rem system-ui;color:#24221e;background:#faf8f3;max-width:68rem;margin:2rem auto;padding:0 1rem}
-    header{border-bottom:1px solid #d8cfc0} section{margin:2rem 0} details{background:white;padding:.8rem;margin:.5rem 0;border:1px solid #d8cfc0;border-radius:.5rem}
-    summary{cursor:pointer} small{margin-left:1rem;color:#584e42} form{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.7rem;margin-top:1rem}
-    label{display:grid;gap:.3rem} input,select,button{font:inherit;padding:.45rem;min-width:0} button{align-self:end;background:#40352a;color:white;border:0;border-radius:.3rem;cursor:pointer}
-    </style><header><h1>Dhamma Vijaya Admin</h1><p>${escape(email)} · Administrator</p></header>
-    <main>${saved ? '<p role="status">Catalog entry saved.</p>' : ''}
-      ${section('Books', 'books', books.results)}${section('YouTube', 'youtube', talks.results)}</main></html>`, { headers });
+
+  const pdfMatch = path.match(/^\/admin\/books\/([\w-]+)\/pdf$/);
+  if (pdfMatch) {
+    if (!['GET', 'HEAD'].includes(request.method)) return reply('Method not allowed.', 405);
+    const book = await env.DB.prepare('SELECT object_key FROM books WHERE id=?').bind(pdfMatch[1]).first();
+    if (!book) return reply('Book not found.', 404);
+    const object = request.method === 'HEAD'
+      ? await env.BOOKS.head(book.object_key)
+      : await env.BOOKS.get(book.object_key);
+    if (!object) return reply('PDF not found in storage.', 404);
+    const out = new Headers(pdfHeaders);
+    if (object.size !== undefined) out.set('Content-Length', String(object.size));
+    return new Response(request.method === 'HEAD' ? null : (object.body ?? null), { status: 200, headers: out });
+  }
+
+  if (!['GET'].includes(request.method)) return reply('Method not allowed.', 405);
+
+  const savedBanner = url.searchParams.get('saved') === '1' ? { tone: 'success', message: t.savedBanner } : null;
+  const shellOpts = { lang, requestUrl: request.url, email, role, environment, canLogout: true, banner: savedBanner };
+
+  if (path === '/admin' || path === '/admin/') {
+    const [books, talks] = await Promise.all([
+      env.DB.prepare('SELECT * FROM books ORDER BY collection, position, id').all(),
+      env.DB.prepare('SELECT * FROM youtube_sources ORDER BY position, id').all(),
+    ]);
+    const teachings = getTeachingsSummary();
+    const content = renderOverview({
+      lang,
+      books: books.results,
+      talks: talks.results,
+      teachingsCount: teachings.count,
+      publishedTeachings: teachings.published,
+      query: url.searchParams,
+      environment,
+      role,
+      storageBackend,
+    });
+    return new Response(renderAdminShell({
+      ...shellOpts,
+      pageTitle: t.overviewTitle,
+      activeNav: 'overview',
+      breadcrumbs: [{ label: t.breadcrumbWorkspace, href: safeUrl('/admin', keepLang) }, { label: t.navOverview }],
+      content,
+    }), { headers });
+  }
+
+  if (path === '/admin/books' || path === '/admin/books/') {
+    const books = await env.DB.prepare('SELECT * FROM books ORDER BY collection, position, id').all();
+    return new Response(renderAdminShell({
+      ...shellOpts,
+      pageTitle: t.booksTitle,
+      activeNav: 'books',
+      breadcrumbs: [{ label: t.breadcrumbContent, href: safeUrl('/admin', keepLang) }, { label: t.navBooks }],
+      content: renderBookList({ lang, books: books.results, query: url.searchParams }),
+    }), { headers });
+  }
+
+  if (path === '/admin/books/new') {
+    return new Response(renderAdminShell({
+      ...shellOpts,
+      pageTitle: t.newBookTitle,
+      activeNav: 'books',
+      breadcrumbs: [
+        { label: t.breadcrumbContent, href: safeUrl('/admin', keepLang) },
+        { label: t.navBooks, href: safeUrl('/admin/books', keepLang) },
+        { label: t.newBookTitle },
+      ],
+      content: renderBookEditor({ lang }),
+    }), { headers });
+  }
+
+  const bookEditMatch = path.match(/^\/admin\/books\/([\w-]+)$/);
+  if (bookEditMatch) {
+    const book = await env.DB.prepare('SELECT * FROM books WHERE id=?').bind(bookEditMatch[1]).first();
+    if (!book) return reply('Book record not found.', 404);
+    const pdfExists = Boolean(await env.BOOKS.head(book.object_key));
+    const crumbLabel = book.title?.trim() || `#${book.number}`;
+    return new Response(renderAdminShell({
+      ...shellOpts,
+      pageTitle: crumbLabel,
+      activeNav: 'books',
+      breadcrumbs: [
+        { label: t.breadcrumbContent, href: safeUrl('/admin', keepLang) },
+        { label: t.navBooks, href: safeUrl('/admin/books', keepLang) },
+        { label: crumbLabel },
+      ],
+      content: renderBookEditor({ lang, book, pdfExists }),
+    }), { headers });
+  }
+
+  if (path === '/admin/talks' || path === '/admin/talks/') {
+    const talks = await env.DB.prepare('SELECT * FROM youtube_sources ORDER BY position, id').all();
+    return new Response(renderAdminShell({
+      ...shellOpts,
+      pageTitle: t.talksTitle,
+      activeNav: 'talks',
+      breadcrumbs: [{ label: t.breadcrumbContent, href: safeUrl('/admin', keepLang) }, { label: t.navTalks }],
+      content: renderTalkList({ lang, talks: talks.results, query: url.searchParams }),
+    }), { headers });
+  }
+
+  if (path === '/admin/talks/new') {
+    return new Response(renderAdminShell({
+      ...shellOpts,
+      pageTitle: t.newTalkTitle,
+      activeNav: 'talks',
+      breadcrumbs: [
+        { label: t.breadcrumbContent, href: safeUrl('/admin', keepLang) },
+        { label: t.navTalks, href: safeUrl('/admin/talks', keepLang) },
+        { label: t.newTalkTitle },
+      ],
+      content: renderTalkEditor({ lang }),
+    }), { headers });
+  }
+
+  const talkEditMatch = path.match(/^\/admin\/talks\/([\w-]+)$/);
+  if (talkEditMatch) {
+    const talk = await env.DB.prepare('SELECT * FROM youtube_sources WHERE id=?').bind(talkEditMatch[1]).first();
+    if (!talk) return reply('Talk source not found.', 404);
+    return new Response(renderAdminShell({
+      ...shellOpts,
+      pageTitle: talk.title,
+      activeNav: 'talks',
+      breadcrumbs: [
+        { label: t.breadcrumbContent, href: safeUrl('/admin', keepLang) },
+        { label: t.navTalks, href: safeUrl('/admin/talks', keepLang) },
+        { label: talk.title },
+      ],
+      content: renderTalkEditor({ lang, talk }),
+    }), { headers });
+  }
+
+  return reply('Not found.', 404);
 }

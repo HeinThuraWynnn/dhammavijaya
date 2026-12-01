@@ -18,7 +18,9 @@ export default function MeritEmblem({ lit, label }: { lit: readonly LotusSeed[];
 }
 
 const styles = StyleSheet.create({
-  emblem: { width: '84%', maxWidth: 240, aspectRatio: 1, alignSelf: 'center' },
-  layer: { position: 'absolute', width: '100%', height: '100%' },
-  dim: { opacity: 0.2, tintColor: '#797369' },
+  emblem: { width: '84%', maxWidth: 240, aspectRatio: 1, alignSelf: 'center', overflow: 'visible' },
+  layer: { position: 'absolute', width: '100%', height: '100%', left: 0, top: 0 },
+  // Keep inactive petals recognizable; a tint overlay turns the transparent
+  // PNG into a solid mask and hides active neighbouring petals.
+  dim: { opacity: 0.24 },
 });

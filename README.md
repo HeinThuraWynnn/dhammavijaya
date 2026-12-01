@@ -8,7 +8,7 @@ The [product principles and delivery direction](docs/PRODUCT_PRINCIPLES.md) capt
 
 ## Project status
 
-Start with the [1 December 2026 handoff](docs/HANDOFF.md) for implemented features, verification results and open decisions.
+Start with the [2 December 2026 project handoff](docs/HANDOFF.md) for the current worktree, verified features, device evidence and remaining release decisions. The product preview spans web/PWA, Android WebView and Expo mobile; public launch readiness is still gated on editorial, account-provider and release-owner decisions.
 
 ## AGD Phase 00
 
@@ -74,7 +74,7 @@ For production, apply D1 migrations first and pass `--remote` before the entry I
 
 ## Admin catalog
 
-For local catalog controls, set `LOCAL_ADMIN_PASSWORD` in your shell and start `pnpm dev:web` (or `pnpm preview` after building). Open `/admin` on the printed localhost URL and sign in as `admin` with that password. Changes use the same SQLite catalog as the local shelf. Uploaded books are stored under `.wrangler/local-library/uploads`.
+For local catalog controls, copy `.dev.vars.example` to `.dev.vars` (gitignored) at the repository root and set `LOCAL_ADMIN_PASSWORD`, or pass `LOCAL_ADMIN_PASSWORD` in your shell, then start `pnpm dev:web` (or `pnpm preview` after building). Open `http://127.0.0.1:5173/admin` or `http://localhost:5173/admin` and sign in via the Content Studio sign-in form. Local admin access is restricted to direct loopback connections and stores changes in `.wrangler/local-library/`. See [docs/ADMIN_AUTHENTICATION.md](docs/ADMIN_AUTHENTICATION.md) for the full local setup and production runbook.
 
 Open `/admin` on the production Worker and select **Sign in with Google**. Use the verified Google account configured in `ADMIN_GOOGLE_EMAIL`. Admin privileges are attached to the resulting web session. Administrators can add and edit book and YouTube entries, change their order, publish them, or set them to `draft` to unpublish. In Books → Add entry, choose a PDF, enter the book details and save. Open the same entry to replace its PDF or attach an EPUB. The public shelf currently opens PDF editions. Apply D1 migration `0007_book_epub.sql` before deploying this admin version.
 

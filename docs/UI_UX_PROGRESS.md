@@ -1,7 +1,7 @@
 # Dhamma Vijaya — UI/UX Progress Handoff
 
-**Last Updated:** 1 December 2026 (`Asia/Bangkok`)
-**Current Phase:** **Phase 2 (Core Practice) Complete — Visual Acceptance Pending** — Waiting for user approval before Phase 3
+**Last Updated:** 2 December 2026 (`Asia/Bangkok`)
+**Current Phase:** **Native parity refinement in progress — visual acceptance pending**
 **Repository Baseline:** Commit `db15398` on `main`
 
 ---
@@ -22,6 +22,12 @@
 
 ### Phase 2 — Core Practice
 - **Status:** **Implementation complete — visual acceptance pending.**
+
+### Phase 2.1 — Visual, Functional, and Regression Acceptance Gate
+- **Status:** **Partial — automated acceptance passed; runtime visual acceptance remains pending.**
+- Verification evidence: [`PHASE_2_1_VERIFICATION.md`](PHASE_2_1_VERIFICATION.md).
+- Web account entry was upgraded to the approved bilingual layout with real provider links; this is build-verified but not screenshot-verified.
+- No platform runtime or screenshot requirement is marked passed without evidence.
 
 ---
 
@@ -64,7 +70,7 @@
 
 ## 4. Actual Verification Results (After Final Phase 2 Edits)
 
-- `node --test packages/shared/test/*.test.js`: **11 / 11 passed** (`0` failed — includes 6 original shared tests + 5 new Phase 2 tests in `journal.test.js`).
+- `node --test packages/shared/test/*.test.js`: **12 / 12 passed** (`0` failed).
 - `./packages/shared/node_modules/.bin/tsc -p packages/shared/tsconfig.json --noEmit`: **Passed** (`0` errors).
 - `./apps/mobile/node_modules/.bin/tsc -p apps/mobile/tsconfig.json --noEmit`: **Passed** (`0` errors).
 - `./apps/mobile/node_modules/.bin/eslint -c apps/mobile/eslint.config.js apps/mobile/*.ts apps/mobile/*.tsx`: **Passed** (`0` errors, `0` warnings).
@@ -87,8 +93,20 @@
   - Installed PWA and Android WebView verification (including `.lotus-preview canvas` bridge).
   - Physical Android and iOS device testing (including `TIMER_FEASIBILITY.md` protocol & foreground bell).
 
+### 7. Phase 2.1 Verification Update (2 December 2026)
+- Web production build: **Passed** after account-entry redesign.
+- Mobile TypeScript and ESLint: **Passed**.
+- Chrome DevToolsActivePort remains unavailable; no browser screenshot evidence was fabricated.
+- `adb` is unavailable and CoreSimulatorService is unreachable; Android/iOS runtime acceptance remains blocked.
+- Phase 3 remains **not ready** pending Product Owner review and runtime visual evidence.
+
+### 8. Content Studio Admin Authentication Fix & Hardening (2 December 2026)
+- **Root cause resolved:** `apps/api/local.js` did not load `.dev.vars`/`.env.local`, no `.dev.vars.example` template existed, and local auth used HTTP Basic Auth rather than a form-based session flow (`apps/web/vite.config.js` also defaulted to IPv6 `::1` only).
+- **Implemented:** `.dev.vars` loading with `.dev.vars.example` and `.gitignore` protections, loopback + forwarded-header enforcement, `HttpOnly` session cookies (`dv_local_admin_session`) with rate limiting and expiration, bilingual (`EN`/`MM`) accessible login form with show/hide password toggle and separated config vs credential errors, and production Worker hardening (local password rejection, Cloudflare Access RS256 JWT validation, subroute `403` enforcement, and `Referrer-Policy: same-origin` CSRF compatibility).
+- **Verified:** `node --test apps/api/test/admin.test.js` (**6/6 passed** outside sandbox for real loopback TCP), `node --test packages/shared/test/*.test.js apps/api/test/mobile-signup.test.js` (**13/13 passed**), `vite build apps/web`, `tsc --noEmit`, `eslint`, `wrangler deploy --dry-run`, and live headless Google Chrome verification across EN/MM login, show/hide toggle, empty validation, invalid password (`401`), dashboard, logout, and unauthorized API rejection (`401`). Evidence saved in [`docs/admin/qa/`](admin/qa) and documented in [`docs/ADMIN_AUTHENTICATION.md`](ADMIN_AUTHENTICATION.md).
+
 ---
 
 ## 6. Next Task
 
-Wait for user approval before starting **Phase 3 — Merit**.
+Complete the remaining native parity screenshot matrix and iOS PDF/Merit verification. See [`NATIVE_UI_PARITY.md`](NATIVE_UI_PARITY.md).

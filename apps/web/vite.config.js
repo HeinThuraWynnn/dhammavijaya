@@ -5,6 +5,8 @@ import { defineConfig } from 'vite';
 import { localBooksApi } from '../api/local.js';
 
 export default defineConfig({
+  server: { host: '127.0.0.1' },
+  preview: { host: '127.0.0.1' },
   plugins: [{ name: 'library-api', configureServer: localBooksApi, configurePreviewServer: localBooksApi }, {
     name: 'practice-offline-shell',
     apply: 'build',

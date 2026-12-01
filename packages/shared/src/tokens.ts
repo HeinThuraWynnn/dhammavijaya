@@ -65,10 +65,12 @@ export const motion = {
 
 export const typography = {
   displayTimer: { fontSize: 54, lineHeight: 62 },
-  h1: { fontSize: 24, lineHeight: 36 },
-  h2: { fontSize: 19, lineHeight: 29 },
-  h3: { fontSize: 16, lineHeight: 25 },
-  body: { fontSize: 15, lineHeight: 26 },
-  bodySmall: { fontSize: 14, lineHeight: 24 },
-  caption: { fontSize: 13, lineHeight: 22 },
+  // Myanmar glyphs need generous vertical leading so stacked marks such as
+  // အသတ်, ဝဆွဲ and ိ/ီ do not collide or disappear on native text surfaces.
+  h1: { fontSize: 24, lineHeight: 46 },
+  h2: { fontSize: 19, lineHeight: 36 },
+  h3: { fontSize: 16, lineHeight: 30 },
+  body: { fontSize: 15, lineHeight: 29 },
+  bodySmall: { fontSize: 14, lineHeight: 27 },
+  caption: { fontSize: 13, lineHeight: 25 },
 } as const;
