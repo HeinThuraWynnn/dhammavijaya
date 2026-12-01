@@ -29,13 +29,22 @@ export function Talks({ my, onPreview }) {
 export function FloatingPlayer({item, close, my}) {
   const [play,setPlay] = useState(false);
   const [expanded,setExpanded] = useState(false);
+  const [minimized,setMinimized] = useState(false);
   const id = encodeURIComponent(item.youtube_id);
   const list = item.kind === 'channel' ? 'UU' + id.slice(2) : id;
   const video = item.kind === 'video';
   const embed = video ? '/embed/' + id + '?' : '/embed/videoseries?list=' + list + '&';
   const original = video ? 'watch?v=' + id : item.kind === 'channel' ? 'channel/' + id : 'playlist?list=' + id;
+  if (minimized) return <aside className="floating-talk floating-talk-mini" aria-label={item.title}>
+    <button className="mini-play" onClick={() => setMinimized(false)} aria-label={my ? 'Player ပြန်ဖွင့်ရန်' : 'Show player'}>
+      {play ? '▶' : '▶'}
+    </button>
+    <strong>{item.title}</strong>
+    <button onClick={close} aria-label={my ? 'ပိတ်ရန်' : 'Close player'}>×</button>
+  </aside>;
   return <aside className={'floating-talk' + (expanded ? ' expanded' : '')} aria-label={item.title}>
     <header><strong>{item.title}</strong><button onClick={()=>setExpanded(!expanded)} aria-label={my ? 'အရွယ်ပြောင်းရန်' : 'Resize player'}>{expanded ? '−' : '+'}</button>
+      <button onClick={()=>setMinimized(true)} aria-label={my ? 'အသေးချုံ့ရန်' : 'Minimize player'}>−</button>
       <button onClick={close} aria-label={my ? 'ပိတ်ရန်' : 'Close player'}>×</button></header>
     {play ? <iframe title={item.title} src={'https://www.youtube-nocookie.com'+embed+'autoplay=1&playsinline=1'}
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /> :

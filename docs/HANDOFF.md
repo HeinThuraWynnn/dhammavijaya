@@ -2,6 +2,14 @@
 
 Snapshot taken on 1 December 2026 (Asia/Bangkok). The current working tree is a development preview on `main`, based on commit `6c1556c`. It includes changes and untracked source files beyond that commit. Treat the working tree as the source for this snapshot until the intended files are reviewed and committed.
 
+## Update on 2 December 2026 (Asia/Bangkok)
+
+The local web and Expo development servers were verified and left running. Web is available at `http://127.0.0.1:5173`; Expo Metro is available on port `8092`, with the current LAN project URL `exp://192.168.1.45:8092`.
+
+Device verification completed on the iPhone 17 simulator: the app opened as a guest, the `တရားတော်များ` tab and a talk opened, YouTube playback advanced beyond `0:00`, and closing the player returned to the talk list. The Android emulator opened Expo Go and the Dhamma Vijaya project, but remained on the saved meditation/timer screen during this pass; talk playback was not verified there. No YouTube error was shown.
+
+The talk player now supports a persistent Now Playing/minimized state. On web, the player can be minimized to a floating control with reopen and close actions. On Expo mobile, the modal can be minimized to a bottom floating control while retaining the selected talk state; selecting another talk restores the full player. Fullscreen YouTube controls remain available inside the expanded player.
+
 ## Current preview
 
 | Area | Implemented | Where to continue |
@@ -9,7 +17,7 @@ Snapshot taken on 1 December 2026 (Asia/Bangkok). The current working tree is a 
 | Identity and navigation | Three-second dedication on each app load with Sayadaw U Pandita’s portrait, bilingual name and credit. Burmese-first UI with an English switch. The transparent emblem is shared across the splash, header, favicon, PWA and Android launcher in size-appropriate variants. | [App shell](../apps/web/src/main.jsx), [web assets](../apps/web/public) |
 | Today and Journal | Sitting and walking countdowns, optional Samatha classification for sitting, a foreground completion bell, daily practice total and read-only history. Deadline-based recovery and IndexedDB transactions reconcile an interrupted session on return. | [Timer rules](../packages/shared/src/practice.ts), [local storage](../apps/web/src/storage.js) |
 | Merit | Users can log activities and see a private lotus record. Seeds can carry across days. A day with all six seeds earns a large lotus. Practice sessions contribute after ten minutes. A lotus card can be saved or shared, with a native Android path. | [Merit screen](../apps/web/src/Lotus.jsx), [lotus rules](../packages/shared/src/lotus.ts), [Android wrapper](../apps/android/src/org/dhammavijaya/demo) |
-| Dhamma | Published teaching search, Myanmar and English PDF shelves, on-device PDF selection, remembered pages and reading activity logging. The online YouTube list opens a floating preview and loads the embed on an explicit play action. | [Teaching catalog](../content/teachings/README.md), [PDF reader](../apps/web/src/PdfReader.jsx), [talk player](../apps/web/src/DhammaPlayer.jsx) |
+| Dhamma | Published teaching search, Myanmar and English PDF shelves, on-device PDF selection, remembered pages and reading activity logging. The online YouTube list opens a floating preview and loads the embed on an explicit play action. The web and Expo talk players can be minimized to a Now Playing floating control and restored without losing the selected talk. | [Teaching catalog](../content/teachings/README.md), [PDF reader](../apps/web/src/PdfReader.jsx), [web talk player](../apps/web/src/DhammaPlayer.jsx), [mobile talk player](../apps/mobile/TalkPlayer.tsx) |
 | Web and Android delivery | Vite builds a PWA shell with precached branding and PDF.js support assets. The locally signed Android WebView APK bundles the web build and loads the remote book and talk catalogs from the configured Worker origin. | [Offline shell](../apps/web/service-worker.js), [APK build](../apps/android/build-demo.sh), [API](../apps/api/worker.js) |
 
 The bundled teaching search catalog is empty. The local book shelf currently returns 55 PDF records, seeded from 29 Myanmar and 26 English PDFs. The source folders also contain an English EPUB outside the PDF shelf. The YouTube migration seeds 31 entries, one channel and 30 playlists, with status `published`. This is the code’s visibility status. Review source provenance and embedding clearance before public release.

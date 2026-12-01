@@ -58,7 +58,7 @@ The web app fetches `GET /api/v1/books` whenever the Dhamma shelf opens. Each en
 
 Run `node apps/api/manage.js myanmar-01 10 preview "Book title"` to update a local record. A smaller position appears earlier within its collection. Use `draft` to hide a record and its PDF. Reopen the shelf to see updates.
 
-The production Worker reads metadata from the DB (D1) binding and PDFs from the BOOKS (R2) binding. The last recorded preview deployment provisioned D1 and R2 and applied the catalog migrations. To publish a cleared PDF, upload it to R2 and save its D1 record with the matching object key in the admin form. Only `published` records are served remotely. The APK uses the deployed API and supports on-device PDF selection offline.
+The production Worker reads metadata from the DB (D1) binding and PDFs from the BOOKS (R2) binding. The last recorded preview deployment provisioned D1 and R2 and applied the catalog migrations. To publish a cleared PDF, choose the PDF in the book form and save it with published status. Only `published` records are served remotely. The APK uses the deployed API and supports on-device PDF selection offline.
 
 ### YouTube talks
 
@@ -74,9 +74,9 @@ For production, apply D1 migrations first and pass `--remote` before the entry I
 
 ## Admin catalog
 
-For local catalog controls, set `LOCAL_ADMIN_PASSWORD` in your shell and start `pnpm dev:web` (or `pnpm preview` after building). Open `/admin` on the printed localhost URL and sign in as `admin` with that password. Changes use the same SQLite catalog as the local shelf. For local books, enter a source key such as `myanmar/01.pdf` or `english/01.pdf`.
+For local catalog controls, set `LOCAL_ADMIN_PASSWORD` in your shell and start `pnpm dev:web` (or `pnpm preview` after building). Open `/admin` on the printed localhost URL and sign in as `admin` with that password. Changes use the same SQLite catalog as the local shelf. Uploaded books are stored under `.wrangler/local-library/uploads`.
 
-Open `/admin` on the production Worker and select **Sign in with Google**. Use the verified Google account configured in `ADMIN_GOOGLE_EMAIL`. Admin privileges are attached to the resulting web session. Administrators can add and edit book and YouTube entries, change their order, publish them, or set them to `draft` to unpublish. Upload cleared PDFs to the private R2 bucket through the Cloudflare Dashboard and enter the exact object key in the book form.
+Open `/admin` on the production Worker and select **Sign in with Google**. Use the verified Google account configured in `ADMIN_GOOGLE_EMAIL`. Admin privileges are attached to the resulting web session. Administrators can add and edit book and YouTube entries, change their order, publish them, or set them to `draft` to unpublish. In Books → Add entry, choose a PDF, enter the book details and save. Open the same entry to replace its PDF or attach an EPUB. The public shelf currently opens PDF editions. Apply D1 migration `0007_book_epub.sql` before deploying this admin version.
 
 To use Cloudflare Access in place of the Google admin login, follow these steps.
 

@@ -99,10 +99,10 @@ export async function accounts(request, env, url) {
       return json({ error: 'Invalid login details' }, 400);
     }
     const account = await env.DB.prepare(`DELETE FROM mobile_login_codes
-      WHERE code_hash = ? AND challenge = ? AND expires_at > ? RETURNING account_id`)
+      WHERE code_hash = ? AND challenge = ? AND expires_at > ? RETURNING account_id, new_account`)
       .bind(await digest(code), await digest(verifier), Date.now()).first();
     if (!account) return json({ error: 'Login code invalid or expired' }, 401);
-    return json({ token: await issueSession(env, account.account_id) });
+    return json({ token: await issueSession(env, account.account_id), newAccount: account.new_account === 1 });
   }
   if (path !== start && path !== callback) return json({ error: 'Not found' }, 404);
   if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
@@ -159,15 +159,16 @@ export async function accounts(request, env, url) {
     }
     // Existing Facebook subjects are numeric. Namespace Google subjects in the legacy unique column.
     stage = 'account';
+    const candidateId = crypto.randomUUID();
     const account = await env.DB.prepare(`INSERT INTO accounts (id, facebook_id, display_name) VALUES (?, ?, ?)
       ON CONFLICT(facebook_id) DO UPDATE SET display_name=excluded.display_name RETURNING id`)
-      .bind(crypto.randomUUID(), google ? `google:${id}` : id, name).first();
+      .bind(candidateId, google ? `google:${id}` : id, name).first();
     if (challenge) {
       const mobileCode = token();
       await env.DB.batch([
         env.DB.prepare('DELETE FROM mobile_login_codes WHERE expires_at <= ?').bind(Date.now()),
-        env.DB.prepare('INSERT INTO mobile_login_codes (code_hash, challenge, account_id, expires_at) VALUES (?, ?, ?, ?)')
-          .bind(await digest(mobileCode), challenge, account.id, Date.now() + 60_000),
+        env.DB.prepare('INSERT INTO mobile_login_codes (code_hash, challenge, account_id, expires_at, new_account) VALUES (?, ?, ?, ?, ?)')
+          .bind(await digest(mobileCode), challenge, account.id, Date.now() + 60_000, Number(candidateId === account.id)),
       ]);
       return redirect(mobileReturn + '?code=' + mobileCode, clearState);
     }

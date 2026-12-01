@@ -7,7 +7,7 @@ const escape = value => String(value).replace(/[&<>"']/g, char => ({
 const headers = {
   'Content-Type': 'text/html; charset=utf-8',
   'Cache-Control': 'no-store',
-  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
 };
 const collections = ['myanmar', 'english'];
@@ -45,12 +45,13 @@ function select(label, name, choices, value) {
 }
 
 function form(kind, row = {}) {
-  const id = row.id ? `<input type="hidden" name="id" value="${escape(row.id)}">` : input('Record ID', 'id');
+  const id = row.id ? `<input type="hidden" name="id" value="${escape(row.id)}">` : (kind === 'books' ? '' : input('Record ID', 'id'));
   const fields = kind === 'books'
     ? select('Collection', 'collection', collections, row.collection) + input('Number', 'number', row.number) +
-      input('R2 object key', 'object_key', row.object_key)
+       `<label>${row.id ? 'Add or replace PDF / EPUB' : 'PDF file'}<input type="file" name="file" accept="${row.id ? '.pdf,.epub' : '.pdf'}" ${row.id ? '' : 'required'}></label>
+      ${row.id ? '<small>Files: PDF' + (row.epub_key ? ', EPUB' : '') + '</small>' : ''}<output role="status"></output>`
     : select('Source type', 'kind', Object.keys(formats), row.kind) + input('YouTube ID', 'youtube_id', row.youtube_id);
-  return `<form method="post" action="/admin/${kind}"><input type="hidden" name="operation" value="${row.id ? 'edit' : 'add'}">${id}${fields}
+  return `<form method="post" action="/admin/${kind}" ${kind === 'books' ? 'data-book' : ''}><input type="hidden" name="operation" value="${row.id ? 'edit' : 'add'}">${id}${fields}
     ${input('Title', 'title', row.title, 'text', kind !== 'books')}${input('Position', 'position', row.position ?? 0, 'number')}
     ${select('Status', 'status', statuses, row.status)}<button>Save</button></form>`;
 }
@@ -62,24 +63,35 @@ function section(label, kind, rows) {
 
 async function save(request, env, path, email) {
   if (request.headers.get('Origin') !== new URL(request.url).origin) return reply('Invalid request origin.', 403);
-  if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/x-www-form-urlencoded') {
+  const type = request.headers.get('Content-Type')?.split(';')[0];
+  const upload = path === '/admin/books' && ['application/pdf', 'application/epub+zip'].includes(type);
+  if (!upload && type !== 'application/x-www-form-urlencoded') {
     return reply('Unsupported form encoding.', 415);
   }
   if (!request.body) return reply('Form required.', 400);
-  const reader = request.body.pipeThrough(new TextDecoderStream()).getReader();
-  let body = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    body += value;
-    if (body.length > 8192) {
-      await reader.cancel();
-      return reply('Form too large.', 413);
+  let fields;
+  if (upload) {
+    const length = Number(request.headers.get('Content-Length'));
+    if (!Number.isSafeInteger(length) || length < 5) return reply('A non-empty book file is required.', 400);
+    if (length > 150 * 1024 * 1024) return reply('Maximum file size is 150 MiB.', 413);
+    fields = new URL(request.url).searchParams;
+  } else {
+    const reader = request.body.pipeThrough(new TextDecoderStream()).getReader();
+    let body = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      body += value;
+      if (body.length > 8192) {
+        await reader.cancel();
+        return reply('Form too large.', 413);
+      }
     }
+    fields = new URLSearchParams(body);
+    if (path === '/admin/books' && fields.get('file')) return reply('Enable JavaScript to upload a book file.', 400);
   }
-  const fields = new URLSearchParams(body);
   const read = name => fields.get(name)?.trim() ?? '';
-  const id = read('id');
+  const id = read('id') || (path === '/admin/books' && read('operation') === 'add' ? crypto.randomUUID() : '');
   const title = read('title');
   const status = read('status');
   const rawPosition = read('position');
@@ -90,19 +102,39 @@ async function save(request, env, path, email) {
   const operation = read('operation');
   if (!['add', 'edit'].includes(operation)) return reply('Reload the admin page and try again.', 400);
   let statement;
+  let uploadedKey;
+  let replacedKey;
   if (path === '/admin/books') {
     const collection = read('collection');
     const number = read('number');
-    const key = read('object_key');
-    if (!collections.includes(collection) || !/^\d{1,10}$/.test(number) ||
-        !/^[\w./-]{1,300}\.pdf$/i.test(key) || key.split('/').some(part => !part || part === '..' || part === '.')) {
-      return reply('Invalid collection, number or PDF object key.', 400);
+    if (!collections.includes(collection) || !/^\d{1,10}$/.test(number)) return reply('Invalid collection or number.', 400);
+    const previous = operation === 'edit' && await env.DB.prepare('SELECT object_key, epub_key FROM books WHERE id=?').bind(id).first();
+    if (operation === 'edit' && !previous) return reply('Record no longer exists.', 404);
+    const epub = type === 'application/epub+zip';
+    let pdfKey = read('object_key') || previous?.object_key;
+    let epubKey = previous?.epub_key ?? null;
+    if (read('object_key') && (!/^[\w./-]{1,300}\.pdf$/i.test(pdfKey) ||
+        pdfKey.split('/').some(part => !part || part === '.' || part === '..') ||
+        (pdfKey.startsWith('uploads/') && pdfKey !== previous?.object_key))) return reply('Invalid PDF object key.', 400);
+    if ((!upload || epub) && !pdfKey) return reply('Choose a PDF for the new book.', 400);
+    if (status === 'published' && (!upload || epub) && !(await env.BOOKS.head(pdfKey))) return reply('Upload a PDF before publishing.', 409);
+    if (upload) {
+      uploadedKey = 'uploads/' + crypto.randomUUID() + (epub ? '.epub' : '.pdf');
+      await env.BOOKS.put(uploadedKey, request.body, { httpMetadata: { contentType: type } });
+      const prefix = await env.BOOKS.get(uploadedKey, { range: { offset: 0, length: 64 } });
+      const signature = await prefix.text();
+      if (epub ? !(signature.startsWith('PK\x03\x04') && signature.includes('mimetypeapplication/epub+zip')) : !signature.startsWith('%PDF-')) {
+        await env.BOOKS.delete(uploadedKey);
+        return reply('File contents do not match the selected format.', 400);
+      }
+      replacedKey = epub ? epubKey : previous?.object_key;
+      if (epub) epubKey = uploadedKey;
+      else pdfKey = uploadedKey;
     }
-    if (status === 'published' && !(await env.BOOKS.head(key))) return reply('Upload the PDF to R2 before publishing.', 409);
+    const values = [collection, number, title, position, pdfKey, epubKey, status, id];
     statement = operation === 'add'
-      ? env.DB.prepare('INSERT INTO books (collection, number, title, position, object_key, status, id) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      : env.DB.prepare('UPDATE books SET collection=?, number=?, title=?, position=?, object_key=?, status=? WHERE id=?');
-    statement = statement.bind(collection, number, title, position, key, status, id);
+      ? env.DB.prepare('INSERT INTO books (collection, number, title, position, object_key, epub_key, status, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(...values)
+      : env.DB.prepare('UPDATE books SET collection=?, number=?, title=?, position=?, object_key=?, epub_key=?, status=? WHERE id=? AND object_key=? AND epub_key IS ?').bind(...values, previous.object_key, previous.epub_key);
   } else {
     const kind = read('kind');
     const source = read('youtube_id');
@@ -114,12 +146,28 @@ async function save(request, env, path, email) {
   }
   try {
     const result = await statement.run();
-    if (!result.meta.changes) return reply('Record no longer exists.', 404);
+    if (!result.meta.changes) {
+      if (uploadedKey) await env.BOOKS.delete(uploadedKey);
+      return path === '/admin/books'
+        ? reply('Record changed. Reload and try again.', 409)
+        : reply('Record no longer exists.', 404);
+    }
   } catch (error) {
-    if (String(error).includes('UNIQUE constraint failed')) return reply('An entry already uses this ID, source or book number.', 409);
+    if (String(error).includes('UNIQUE constraint failed')) {
+      if (uploadedKey) await env.BOOKS.delete(uploadedKey);
+      return reply('An entry already uses this ID, source or book number.', 409);
+    }
     throw error;
   }
+  if (/^uploads\/[a-f0-9-]{36}\.(pdf|epub)$/.test(replacedKey)) {
+    try {
+      await env.BOOKS.delete(replacedKey);
+    } catch (error) {
+      console.error('Unable to remove replaced book file', replacedKey, error);
+    }
+  }
   console.info({ event: 'admin_catalog_saved', admin: email, catalog: path, id, status });
+  if (upload) return new Response(null, { status: 204, headers });
   return new Response(null, { status: 303, headers: { ...headers, Location: '/admin?saved=1' } });
 }
 
@@ -158,7 +206,7 @@ export async function catalogAdmin(request, env, path, email) {
   const saved = new URL(request.url).searchParams.get('saved') === '1';
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>Dhamma Vijaya Admin</title>
-    <style>
+    <script src="/admin-books.js" defer></script><style>
     body{font:1rem system-ui;color:#24221e;background:#faf8f3;max-width:68rem;margin:2rem auto;padding:0 1rem}
     header{border-bottom:1px solid #d8cfc0} section{margin:2rem 0} details{background:white;padding:.8rem;margin:.5rem 0;border:1px solid #d8cfc0;border-radius:.5rem}
     summary{cursor:pointer} small{margin-left:1rem;color:#584e42} form{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.7rem;margin-top:1rem}

@@ -45,7 +45,7 @@ export default function BookShelf({ my, saveReading }) {
         <div className="wood-row" key={row}>{books.slice(row * 3, row * 3 + 3).map((item, index) =>
           <button className={'shelf-volume cover-' + index} key={item.id}
             onClick={() => setBook({id:item.id,url:item.url,title:title(item)})}>
-            <span>{title(item)}</span>
+            <span>{title(item)}</span><small>PDF</small>
           </button>)}</div>)}</div>
     </>}
     <label>{my ? 'စက်ထဲမှ PDF ဖွင့်ရန်' : 'Open PDF from device'} <input type="file" accept="application/pdf,.pdf" onChange={e => {

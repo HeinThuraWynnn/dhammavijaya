@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { localAdmin } from '../local.js';
 import { admin } from '../admin.js';
@@ -9,10 +11,12 @@ import { admin } from '../admin.js';
 test('local admin forms control catalog records', async t => {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
-  for (const file of ['0001_books.sql', '0002_youtube.sql']) {
+  for (const file of ['0001_books.sql', '0002_youtube.sql', '0007_book_epub.sql']) {
     db.exec(readFileSync(new URL('../migrations/' + file, import.meta.url), 'utf8'));
   }
-  const server = createServer((req, res) => localAdmin(db, 'test-password')(req, res, assert.fail));
+  const uploadDir = mkdtempSync(join(tmpdir(), 'book-files-'));
+  t.after(() => rmSync(uploadDir, { recursive: true, force: true }));
+  const server = createServer((req, res) => localAdmin(db, 'test-password', uploadDir)(req, res, assert.fail));
   await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -34,6 +38,26 @@ test('local admin forms control catalog records', async t => {
   const updated = db.prepare('SELECT status, position FROM books').get();
   assert.equal(updated.status, 'draft');
   assert.equal(updated.position, 2);
+  const upload = (fields, type, body) => fetch(origin + '/admin/books?' + new URLSearchParams(fields), {
+    method: 'POST', headers: { ...headers, 'Content-Type': type }, body,
+  });
+  const entry = { ...book, number: '02', id: 'uploaded' };
+  delete entry.object_key;
+  assert.equal((await upload(entry, 'application/pdf', '%PDF-1.7 original')).status, 204);
+  const lookup = () => db.prepare("SELECT * FROM books WHERE id='uploaded'").get();
+  const firstPdf = lookup().object_key;
+  assert.equal((await upload(entry, 'application/pdf', '%PDF-1.7 duplicate')).status, 409);
+  entry.operation = 'edit';
+  assert.equal((await upload(entry, 'application/pdf', 'invalid')).status, 400);
+  assert.equal(lookup().object_key, firstPdf);
+  assert.equal((await upload(entry, 'application/epub+zip', 'PK\x03\x04' + '\0'.repeat(26) + 'mimetypeapplication/epub+zip')).status, 204);
+  const epubKey = lookup().epub_key;
+  assert.ok(epubKey.endsWith('.epub'));
+  assert.equal(lookup().object_key, firstPdf);
+  assert.equal((await upload(entry, 'application/pdf', '%PDF-1.7 revised')).status, 204);
+  assert.notEqual(lookup().object_key, firstPdf);
+  assert.equal(lookup().epub_key, epubKey);
+  assert.deepEqual(readdirSync(uploadDir).sort(), [epubKey.slice(8), lookup().object_key.slice(8)].sort());
   const talk = { operation: 'add', id: 'talk', title: 'Talk', position: '1',
     kind: 'video', youtube_id: 'nqydWRzfpIo', status: 'draft' };
   assert.equal((await post('youtube', talk, { ...headers, origin: 'https://example.org' })).status, 403);

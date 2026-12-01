@@ -1,5 +1,5 @@
 import { openDatabaseAsync } from 'expo-sqlite';
-import { emptyPractice } from '@repo/shared';
+import { emptyPractice, reconcile, transferGuestDay } from '@repo/shared';
 import type { Catalogs, CatalogSnapshot, CatalogStorage, PracticeState, PracticeUpdate } from '@repo/shared';
 
 let database: ReturnType<typeof openDatabaseAsync> | undefined;
@@ -61,3 +61,24 @@ export const localStorage: CatalogStorage & { updatePractice(update: PracticeUpd
     });
   },
 };
+
+export function importGuestDay(accountId: string, day: string) {
+  return queueWrite(async () => {
+    const db = await openStorage();
+    await db.withExclusiveTransactionAsync(async tx => {
+      const accountKey = 'practice:' + accountId;
+      const receipt = 'guest-import:' + accountId;
+      const read = (key: string) => tx.getFirstAsync<{ value: string }>('SELECT value FROM app_storage WHERE key = ?', key);
+      if (await read(receipt)) return;
+      const guest = await read('practice');
+      if (guest) {
+        const account = await read(accountKey);
+        const result = transferGuestDay(reconcile(JSON.parse(guest.value), Date.now()),
+          account ? JSON.parse(account.value) : emptyPractice(), day);
+        await tx.runAsync(upsert, accountKey, JSON.stringify(result.account));
+        await tx.runAsync(upsert, 'practice', JSON.stringify(result.guest));
+      }
+      await tx.runAsync(upsert, receipt, day);
+    });
+  });
+}

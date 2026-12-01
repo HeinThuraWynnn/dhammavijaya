@@ -4,12 +4,22 @@ import Lotus from './Lotus.jsx';
 import { FloatingPlayer } from './DhammaPlayer.jsx';
 import DhammaSearch from './DhammaSearch.jsx';
 import FacebookAccount from './FacebookAccount.jsx';
+import JournalView from './JournalView.jsx';
+import { ActiveMeditation, PracticeCompletion } from './PracticeSession.jsx';
+import { IconCheck, IconDhamma, IconJournal, IconLotus, IconSitting, IconToday, IconWalking } from './Icons.jsx';
+import { OfflineBanner, SegmentedControl } from './ui.jsx';
 import { copy } from './copy.js';
-import { finish, localDay, reconcile, remainingSeconds } from '@repo/shared';
+import { finish, localDay, reconcile, todayTotalMs } from '@repo/shared';
 import { updatePractice } from './storage.js';
 import './style.css';
 
 const durations = [5, 10, 15, 20, 30, 45, 60];
+const navTabs = [
+  { id: 'today', Icon: IconToday },
+  { id: 'lotus', Icon: IconLotus },
+  { id: 'dhamma', Icon: IconDhamma },
+  { id: 'journal', Icon: IconJournal },
+];
 
 function ring(audio) {
   if (audio?.state !== 'running') return;
@@ -33,15 +43,15 @@ function App() {
     return () => window.clearTimeout(timeout);
   }, []);
   const [language, setLanguage] = useState('my');
-  const [talk,setTalk] = useState(null);
+  const [talk, setTalk] = useState(null);
   const [view, setView] = useState('today');
   const [kind, setKind] = useState('sitting');
   const [samatha, setSamatha] = useState(false);
   const [duration, setDuration] = useState(15);
   const [bell, setBell] = useState(true);
   const [state, setState] = useState(null);
-  const [now, setNow] = useState(Date.now);
-  const [notice, setNotice] = useState('');
+  const [lastFinished, setLastFinished] = useState(null);
+  const [todayDay, setTodayDay] = useState(() => localDay(Date.now()));
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const audio = useRef(null);
@@ -49,20 +59,24 @@ function App() {
   const channel = useRef(null);
   const t = copy[language];
   const active = state?.active;
+  const androidAppAssets = location.hostname === 'appassets.androidplatform.net';
+  const infoPath = (slug) => (androidAppAssets ? `/${slug}/index.html` : `/${slug}`);
 
   async function sync(update) {
-    let recovered = false;
+    let recoveredSession = null;
     const operation = update ?? ((previous) => {
       const next = reconcile(previous, Date.now());
-      recovered = next !== previous;
+      if (next !== previous && previous.active && !next.active && next.history[0]?.id === previous.active.id) {
+        recoveredSession = next.history[0];
+      }
       return next;
     });
     try {
       const next = await updatePractice(operation);
       setState(next);
-      setNow(Date.now());
+      setTodayDay(localDay(Date.now()));
       setError(false);
-      if (recovered) setNotice('completed');
+      if (recoveredSession) setLastFinished(recoveredSession);
       return next;
     } catch {
       setError(true);
@@ -72,7 +86,9 @@ function App() {
 
   useEffect(() => {
     document.documentElement.lang = language;
-  }, [language]);
+    const tabLabels = { today: t.today, lotus: t.merit, dhamma: t.dhamma, journal: t.journal };
+    document.title = showDedication ? `${t.title} · Dhamma Vijaya` : `${tabLabels[view]} · ${t.title}`;
+  }, [language, view, showDedication, t]);
 
   useEffect(() => {
     const refresh = () => void sync();
@@ -90,35 +106,28 @@ function App() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!active || error) return;
-    let completing = false;
-    const tick = async () => {
-      const timestamp = Date.now();
-      setNow(timestamp);
-      if (timestamp < active.deadline || completing) return;
-      completing = true;
-      let didComplete = false;
-      const next = await sync((current) => {
-        didComplete = current.active?.id === active.id && timestamp >= current.active.deadline;
-        return reconcile(current, timestamp);
-      });
-      if (!next || !didComplete) return;
-      setNotice('completed');
-      if (audibleSession.current === active.id && document.visibilityState === 'visible'
-          && Date.now() - active.deadline < 1000) {
-        ring(audio.current);
-      }
-      channel.current?.postMessage('changed');
-    };
-    const interval = window.setInterval(tick, 200);
-    return () => window.clearInterval(interval);
-  }, [active?.id, error]);
+  async function handleComplete(timestamp) {
+    if (!active) return;
+    let finishedSession = null;
+    const next = await sync((current) => {
+      if (current.active?.id !== active.id || timestamp < current.active.deadline) return current;
+      const reconciled = reconcile(current, timestamp);
+      if (reconciled !== current && !reconciled.active) finishedSession = reconciled.history[0] ?? null;
+      return reconciled;
+    });
+    if (!next || !finishedSession) return;
+    setLastFinished(finishedSession);
+    if (audibleSession.current === active.id && document.visibilityState === 'visible'
+        && Date.now() - active.deadline < 1000) {
+      ring(audio.current);
+    }
+    channel.current?.postMessage('changed');
+  }
 
   async function start(event) {
     event.preventDefault();
     setBusy(true);
-    setNotice('');
+    setLastFinished(null);
     if (bell && 'AudioContext' in window) {
       try {
         audio.current ??= new AudioContext();
@@ -143,125 +152,218 @@ function App() {
   }
 
   async function stop() {
+    if (!active) return;
     setBusy(true);
-    let didStop = false;
+    let stoppedSession = null;
     const next = await sync((current) => {
-      didStop = current.active?.id === active.id;
-      return didStop ? finish(current, Date.now()) : current;
+      if (current.active?.id !== active.id) return current;
+      const finished = finish(current, Date.now());
+      if (finished !== current) stoppedSession = finished.history[0] ?? null;
+      return finished;
     });
     if (next) {
-      if (didStop) setNotice('saved');
+      if (stoppedSession) setLastFinished(stoppedSession);
       channel.current?.postMessage('changed');
     }
     setBusy(false);
   }
 
-  const saveMerit = async entry => {
-          const next = await sync(current => ({ ...current, merit: [...(current.merit ?? []), entry] }));
-          if (next) channel.current?.postMessage('changed');
-          return next;
-        };
+  const saveMerit = async (entry) => {
+    const next = await sync((current) => ({ ...current, merit: [...(current.merit ?? []), entry] }));
+    if (next) channel.current?.postMessage('changed');
+    return next;
+  };
 
-  const seconds = active ? remainingSeconds(active, now) : notice === 'completed' ? 0 : duration * 60;
-  const time = [Math.floor(seconds / 60), seconds % 60].map((value) => String(value).padStart(2, '0')).join(':');
-  const todayMs = (state?.history ?? []).filter((session) => session.localDay === localDay(now))
-    .reduce((total, session) => total + session.endedAt - session.startedAt, 0);
+  const todayMs = todayTotalMs(state?.history ?? [], todayDay);
   const locale = language === 'my' ? 'my-MM' : 'en';
   const number = new Intl.NumberFormat(locale);
-  const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const setupTime = `${String(duration).padStart(2, '0')}:00`;
+  const distractionFree = Boolean(active) && view === 'today';
 
   if (showDedication) {
     return (
       <main className="dedication" lang="en">
-        <img className="dedication-logo" src="/images.png" alt="" width="54" height="54" />
-        <br></br>
-        <img className="dedication-portrait" src="/sayadaw-u-pandita.jpg" alt="Sayadaw U Pandita" width="633" height="925" />
-        <h1>Dhamma Vijaya <br></br><span lang="my">(ဓမ္မဝိဇယ)</span></h1>
-        <footer>
-          <p>In grateful remembrance of Sayadaw U Pandita, <br></br> we offer Dhamma Vijaya as a gift of Dhamma.</p>
-          <p lang="my">ကျေးဇူးတော်ရှင် ပဏ္ဍိတာရာမ ဆရာတော်ဘုရားကြီး၏<br></br>ဂုဏ်ကျေးဇူးတော်များကို အောက်မေ့လျက် <br></br> ဓမ္မဒါန ဓမ္မဝိဇယ အက်ပလီကေးရှင်း</p>
-          <p class="footer-credit">Artfully Crafted by <a href="https://www.wynnsolutionsmyanmar.com" target="_blank" rel="noopener noreferrer">Thomaz @ Wynn Solutions</a>.</p>
+        <div className="dedication-top">
+          <img className="dedication-logo" src="/icon-192.png" alt="" width="54" height="54" />
+        </div>
+        <figure className="dedication-figure">
+          <img className="dedication-portrait" src="/sayadaw-u-pandita.jpg" alt="Sayadaw U Pandita" width="633" height="925" />
+        </figure>
+        <div className="dedication-title">
+          <h1>Dhamma Vijaya <br /><span lang="my">(ဓမ္မဝိဇယ)</span></h1>
+        </div>
+        <footer className="dedication-footer">
+          <p>In grateful remembrance of Sayadaw U Pandita,<br />we offer Dhamma Vijaya as a gift of Dhamma.</p>
+          <p lang="my">ကျေးဇူးတော်ရှင် ပဏ္ဍိတာရာမ ဆရာတော်ဘုရားကြီး၏<br />ဂုဏ်ကျေးဇူးတော်များကို အောက်မေ့လျက်<br />ဓမ္မဒါန ဓမ္မဝိဇယ အက်ပလီကေးရှင်း</p>
+          <p className="footer-credit">Artfully Crafted by <a href="https://www.wynnsolutionsmyanmar.com" target="_blank" rel="noopener noreferrer">Thomaz @ Wynn Solutions</a>.</p>
         </footer>
       </main>
     );
   }
 
+  const tabLabels = { today: t.today, lotus: t.merit, dhamma: t.dhamma, journal: t.journal };
+  const optionsSummary = [
+    kind === 'sitting' && samatha ? t.samathaShort : null,
+    bell ? t.bellOn : t.bellOff,
+  ].filter(Boolean).join(' · ');
+
   return (
     <>
-      <header className="header">
+      <a href="#main-content" className="skip-link visually-hidden">{t.skipToContent}</a>
+      <header className={distractionFree ? 'header is-quiet' : 'header'}>
         <div className="header-inner">
           <div className="brand">
-            <img src="/images.png" alt="" width="48" height="48" />
+            <img src="/icon-192.png" alt="" width="36" height="36" />
             <strong>{t.title}</strong>
           </div>
-          <button className="language" onClick={() => setLanguage(language === 'my' ? 'en' : 'my')}
-            lang={language === 'my' ? 'en' : 'my'}>{language === 'my' ? 'English' : 'မြန်မာ'}</button>
+          <div className="header-actions">
+            <button
+              type="button"
+              className="language"
+              onClick={() => setLanguage(language === 'my' ? 'en' : 'my')}
+              lang={language === 'my' ? 'en' : 'my'}
+            >
+              {language === 'my' ? 'English' : 'မြန်မာ'}
+            </button>
+          </div>
         </div>
       </header>
-      <main>
-        <nav aria-label={t.title}>
-          {['today', 'lotus', 'dhamma', 'journal'].map((tab) => (
-            <button key={tab} aria-current={view === tab ? 'page' : undefined} onClick={() => setView(tab)}>{tab === 'lotus' ? (language === 'my' ? 'ကုသိုလ်' : 'Merit') : t[tab]}</button>
+      {!distractionFree && (
+        <nav className="primary-nav" aria-label={t.primaryNav}>
+          {navTabs.map(({ id, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className="primary-nav-btn"
+              aria-current={view === id ? 'page' : undefined}
+              onClick={() => setView(id)}
+            >
+              <Icon size={20} />
+              <span>{tabLabels[id]}</span>
+            </button>
           ))}
         </nav>
-        <FacebookAccount my={language === 'my'} />
-        {error && <div className="error"><p role="alert">{t.error}</p><button onClick={() => void sync()}>{t.retry}</button></div>}
+      )}
+      <main id="main-content" tabIndex={-1} className={distractionFree ? 'is-distraction-free' : undefined}>
+        {!distractionFree && <OfflineBanner my={language === 'my'} />}
+        {!distractionFree && <FacebookAccount my={language === 'my'} />}
+        {error && <div className="error"><p role="alert">{t.error}</p><button type="button" onClick={() => void sync()}>{t.retry}</button></div>}
         {view === 'today' ? (
           <>
-            <h1>{t.subtitle}</h1>
-            <p className="description">{t.intro}</p>
-            <section className="panel" aria-label={t.subtitle}>
-              <form onSubmit={start}>
-                <fieldset className="modes" disabled={!state || busy || Boolean(active)}>
-                  <legend className="sr-only">{t.subtitle}</legend>
-                  {['sitting', 'walking'].map((mode) => (
-                    <label key={mode} className={(active?.kind ?? kind) === mode ? 'selected' : ''}>
-                      <input type="radio" name="mode" value={mode} checked={(active?.kind ?? kind) === mode}
-                        onChange={() => setKind(mode)} />{t[mode]}
-                    </label>
-                  ))}
-                </fieldset>
-                <div className="clock" role="timer" aria-label={t.countdown}>{time}</div>
-                <div className="controls">
-                  {!active && <>
-                    <label className="duration">{t.duration}
-                      <select value={duration} onChange={(event) => {
-                        setDuration(Number(event.target.value));
-                        setNotice('');
-                      }}>
-                        {durations.map((value) => <option key={value} value={value}>{number.format(value)} {t.minutes}</option>)}
-                      </select>
-                    </label>
-                    {kind === 'sitting' && <label className="bell"><input type="checkbox" checked={samatha} onChange={e => setSamatha(e.target.checked)} />{language === 'my' ? 'သမထတရားထိုင်ခြင်း' : 'Samatha meditation'}</label>}
-                    <label className="bell"><input type="checkbox" checked={bell} onChange={(event) => setBell(event.target.checked)} />{t.bell}</label>
-                  </>}
-                  {active
-                    ? <button className="primary" type="button" disabled={busy} onClick={stop}>{t.stop}</button>
-                    : <button className="primary" type="submit" disabled={!state || busy || error}>{state ? t.start : t.loading}</button>}
+            {!distractionFree && (
+              <div className="today-header">
+                <div>
+                  <h1>{t.subtitle}</h1>
+                  <p className="description">{t.intro}</p>
                 </div>
-              </form>
-              <p className="hint">{t.foreground}</p>
-              <div className="notice" role="status">{notice && t[notice]}</div>
-            </section>
-            <div className="summary"><span>{t.todayTotal}</span><strong>{number.format(Math.floor(todayMs / 60_000))} {t.minutes}</strong></div>
+                <div className="today-overview">
+                  <span className="today-overview-label">{t.todayTotal}</span>
+                  <strong>{number.format(Math.floor(todayMs / 60_000))} {t.minutes}</strong>
+                </div>
+              </div>
+            )}
+
+            {active ? (
+              <ActiveMeditation
+                key={active.id}
+                active={active}
+                bell={bell}
+                t={t}
+                busy={busy}
+                onComplete={handleComplete}
+                onStop={stop}
+              />
+            ) : lastFinished ? (
+              <PracticeCompletion
+                session={lastFinished}
+                language={language}
+                t={t}
+                onReturn={() => setLastFinished(null)}
+              />
+            ) : (
+              <section className="panel" aria-label={t.subtitle}>
+                <form onSubmit={start}>
+                  <SegmentedControl
+                    legend={t.subtitle}
+                    name="mode"
+                    value={kind}
+                    onChange={setKind}
+                    disabled={!state || busy}
+                    options={[
+                      { value: 'sitting', label: t.sitting, icon: <IconSitting size={18} /> },
+                      { value: 'walking', label: t.walking, icon: <IconWalking size={18} /> },
+                    ]}
+                  />
+
+                  <div className="clock" aria-label={t.countdown}>{setupTime}</div>
+
+                  <fieldset className="duration-presets" disabled={!state || busy}>
+                    <legend className="visually-hidden">{t.duration}</legend>
+                    {durations.map((value) => {
+                      const selected = duration === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          className={selected ? 'preset-pill is-selected' : 'preset-pill'}
+                          aria-pressed={selected}
+                          onClick={() => setDuration(value)}
+                        >
+                          {selected && <IconCheck size={14} />}
+                          <span>{number.format(value)} {t.minutes}</span>
+                        </button>
+                      );
+                    })}
+                  </fieldset>
+
+                  <details className="practice-options">
+                    <summary>
+                      <span>{t.practiceOptions}</span>
+                      <span className="hint">{optionsSummary}</span>
+                    </summary>
+                    <div className="practice-options-body">
+                      {kind === 'sitting' && (
+                        <label className="bell">
+                          <input type="checkbox" checked={samatha} onChange={(e) => setSamatha(e.target.checked)} />
+                          <span>{t.samathaLabel}</span>
+                        </label>
+                      )}
+                      <label className="bell">
+                        <input type="checkbox" checked={bell} onChange={(event) => setBell(event.target.checked)} />
+                        <span>{t.bell}</span>
+                      </label>
+                      <p className="hint">{t.foreground}</p>
+                    </div>
+                  </details>
+
+                  <div className="controls">
+                    <button className="primary btn-practice" type="submit" disabled={!state || busy || error}>
+                      {state ? t.start : t.loading}
+                    </button>
+                  </div>
+                </form>
+              </section>
+            )}
           </>
-        ) : view === 'lotus' ? (state && <Lotus state={state} language={language} save={saveMerit} />) : view === 'dhamma' ? <DhammaSearch onPreview={setTalk} t={t} my={language === 'my'} saveReading={saveMerit} /> : (
-          <>
-            <h1>{t.journal}</h1>
-            <p className="description">{t.privacy}</p>
-            <section className="panel history" aria-label={t.journal}>
-              {!state ? <p>{t.loading}</p> : state.history.length === 0 ? <p>{t.empty}</p> :
-                <ul>{state.history.map((session) => (
-                  <li key={session.id}><div><strong>{t[session.kind]}</strong>
-                    <div className="hint">{dateTime.format(session.startedAt)}</div></div>
-                    <span>{session.endedAt - session.startedAt < 60_000 ? t.underMinute :
-                      number.format(Math.floor((session.endedAt - session.startedAt) / 60_000)) + ' ' + t.minutes}</span></li>
-                ))}</ul>}
-            </section>
-          </>
+        ) : view === 'lotus' ? (
+          state && <Lotus state={state} language={language} save={saveMerit} />
+        ) : view === 'dhamma' ? (
+          <DhammaSearch onPreview={setTalk} t={t} my={language === 'my'} saveReading={saveMerit} />
+        ) : (
+          <JournalView state={state} language={language} t={t} onGoToday={() => setView('today')} />
+        )}
+
+        {!distractionFree && (
+          <footer className="site-footer">
+            <nav aria-label={t.footerNav}>
+              <a href={infoPath('about')}>{t.about}</a>
+              <a href={infoPath('privacy')}>{t.privacyLink}</a>
+              <a href={infoPath('data-deletion')}>{t.dataDeletion}</a>
+            </nav>
+          </footer>
         )}
       </main>
-      {talk && <FloatingPlayer key={talk.id} item={talk} close={()=>setTalk(null)} my={language === 'my'} />}
+      {!distractionFree && talk && <FloatingPlayer key={talk.id} item={talk} close={() => setTalk(null)} my={language === 'my'} />}
     </>
   );
 }
