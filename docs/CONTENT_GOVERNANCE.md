@@ -12,4 +12,9 @@ An editor registers the original source and drafts a version. A rights owner or 
 
 Store rights evidence and private reviewer details outside the public API. Show citations and credits on published items. Use official YouTube embeds only after confirming the source and that embedding is available. Load the player after the reader chooses to play. Acquired media goes into R2 only for the uses the rights holder authorized. An item licensed for online access can enter an offline pack only with separate offline clearance.
 
-AI-generated prose cannot be attributed to Sayadaw, and synthetic audio cannot impersonate his voice. Treat the three logo references as pending approval and use text branding for internal prototypes. Public identity and contribution credits require sign-off before release.
+AI-generated prose cannot be attributed to Sayadaw, and synthetic audio cannot impersonate his voice. The internal preview uses a transparent emblem, Sayadaw U Pandita’s portrait and a contribution credit. Record provenance and obtain sign-off for the public use of each asset and credit before release.
+
+
+## Current catalog controls
+
+The bundled teaching search validates explicit review and permission fields. Local SQLite book records begin as `preview`. An editor checks the rights record before publishing in the Worker admin. The admin checks that the named R2 object exists. It does not validate rights evidence or teacher approval. Setting a row to draft removes it from the public catalog and prevents subsequent Worker PDF requests for that book. The YouTube migration seeds entries with `published` visibility, so confirm source and embed clearance before exposing the migration’s rows on a public Worker. Keep acquisition PDFs and permission records in authorized storage. The current service worker caches the app shell and reader assets. The proposed withdrawal manifest for offline content remains a release gate. See the [project handoff](HANDOFF.md).

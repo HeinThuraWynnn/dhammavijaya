@@ -1,0 +1,37 @@
+{
+  "name": "dhammavijaya",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "vars": {
+    "ADMIN_GOOGLE_EMAIL": "dhammavijaya.app@gmail.com",
+    "FACEBOOK_APP_ID": "1721488932890103",
+    "FACEBOOK_AUTH_ORIGIN": "https://dhammavijaya.dhammavijaya.workers.dev",
+    "FACEBOOK_GRAPH_VERSION": "v27.0"
+  },
+  "assets": {
+    "directory": "./apps/web/dist",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*",
+      "/admin",
+      "/admin/*"
+    ]
+  },
+  "main": "apps/api/worker.js",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dhammavijaya-library",
+      "database_id": "331d9df1-03ab-4409-aacd-f56c92de44e3",
+      "migrations_dir": "apps/api/migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BOOKS",
+      "bucket_name": "dhammavijaya-books"
+    }
+  ]
+}

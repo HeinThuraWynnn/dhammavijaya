@@ -26,6 +26,8 @@ button:disabled { cursor: default; opacity: 0.65; }
   justify-content: space-between;
   gap: 1rem;
 }
+.brand { display: flex; align-items: center; gap: 0.65rem; }
+.brand img { object-fit: contain; }
 .header strong { color: var(--accent); font-size: 1.25rem; }
 .language, nav button, .error button {
   border: 1px solid var(--line);
@@ -68,3 +70,79 @@ form { display: grid; gap: 1rem; }
 .error { border: 1px solid #ad5b4e; padding: 0.75rem; margin-bottom: 1rem; border-radius: 0.65rem; }
 .error p { margin: 0 0 0.5rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.catalog-search { display: grid; gap: 0.35rem; }
+.catalog-search input {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid #beab93;
+  border-radius: 0.45rem;
+  background: var(--paper);
+  color: inherit;
+}
+.history a { color: var(--accent); }
+.dedication {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  text-align: center;
+  padding: 1rem;
+}
+.dedication-logo { object-fit: contain; margin-top: auto; }
+.dedication-portrait { height: min(33svh, 16rem); max-width: 100%; width: auto; object-fit: contain; }
+.dedication h1 { font-size: clamp(1.35rem, 5vw, 2rem); }
+.dedication h1 span { font-family: "Myanmar Sangam MN", "Noto Sans Myanmar", sans-serif; }
+.dedication footer { margin-top: auto; max-width: 35rem; color: var(--muted); }
+.dedication footer p { font-size: 0.875rem; line-height: 1.75; margin: 0.35rem 0; }
+.seeds { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; padding: 0; list-style: none; color: var(--accent); }
+.merit-fields, .merit-fields label { display: grid; gap: .5rem; }
+.merit select, .merit input, .merit textarea, .merit button { font: inherit; max-width: 100%; }
+.merit textarea { min-height: 4rem; }
+.merit details { border-top: 1px solid var(--line); padding: .75rem 0; }
+.lotus-preview canvas { width: min(100%, 22rem); height: auto; display: block; margin: 1rem auto; }
+.merit-display { display: grid; justify-items: center; padding: 1.25rem 0 .5rem; gap: .75rem; }
+.merit-emblem { position: relative; width: min(76vw, 19rem); aspect-ratio: 1; isolation: isolate; }
+.merit-emblem img { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+.emblem-base { filter: grayscale(1) contrast(.62); opacity: .58; }
+.merit-emblem { border-radius: 50%; overflow: hidden; background: white; }
+.emblem-section { opacity: 0; transition: opacity .45s ease-out; }
+.emblem-section.is-lit { opacity: 1; }
+.region-sila { clip-path: circle(20.2% at 50.5% 49.8%); }
+.emblem-section:not(.region-sila) { mask-image: radial-gradient(circle at 50.5% 49.8%, transparent 28.4%, black 28.7%); }
+.region-panna { clip-path: polygon(50.5% 49.8%, 14% 0, 87% 0); }
+.region-saddha { clip-path: polygon(50.5% 49.8%, 87% 0, 100% 0, 100% 66%); }
+.region-viriya { clip-path: polygon(50.5% 49.8%, 100% 66%, 100% 100%, 50.5% 100%); }
+.region-sati { clip-path: polygon(50.5% 49.8%, 50.5% 100%, 0 100%, 0 66%); }
+.region-samadhi { clip-path: polygon(50.5% 49.8%, 0 66%, 0 0, 14% 0); }
+.merit-caption { color: var(--muted); font-weight: 600; }
+.merit .lotus-badge { color: #674415; border: 1px solid #b89c55; background: #fff3cb; padding: .4rem 1.1rem; border-radius: 2rem; }
+@media (prefers-reduced-motion: reduce) { .emblem-section { transition: none; } }
+.book-shelf { display: grid; gap: .75rem; }
+.book-shelf label, .reader-controls { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.book-shelf input { max-width: 100%; }
+.book-shelf h2, .book-reader h2 { margin: .5rem 0; overflow-wrap: anywhere; }
+.book-reader button, .book-reader select, .book-shelf select { min-height: 2.75rem; font: inherit; }
+.pdf-stage { width: 100%; min-width: 0; overflow: auto; margin-block: 1rem; }
+.pdf-stage canvas { display: block; max-width: none; }
+.book-reader form label { display: grid; gap: .3rem; }
+.wood-shelves { padding: .9rem .8rem; border-radius: .65rem; background: #403429; }
+.wood-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(.4rem,2vw,1.5rem); padding:1rem .45rem 0; border-bottom: .65rem ridge #a47a50; }
+.shelf-volume { color:#fff5df; background:#534436; min-height:8rem; padding:.9rem .5rem .9rem .8rem; border:0; border-left:.4rem solid #0003; border-radius: 3px 7px 3px 2px; box-shadow:3px 1px 0 #d2c5ad; overflow-wrap:anywhere; font-family:inherit; }
+.shelf-volume span { display:block; border-block:1px solid #dfbd825e; padding:.65rem 0; }
+.cover-1 { background:#485649; } .cover-2 { background:#784d40; }
+.talks { display:grid; gap:.65rem; margin-bottom:1rem; }
+.talks h2 { margin:0; } .talks select { width:100%; min-height:2.75rem; font:inherit; }
+.floating-talk { position:fixed; z-index:20; bottom:max(.65rem,env(safe-area-inset-bottom)); right:.65rem; width:min(23rem,calc(100vw - 1.3rem)); background:#252019; color:#fff8e8; padding:.6rem; border-radius:.75rem; box-shadow:0 6px 30px #0005; }
+.floating-talk.expanded { width:min(48rem,calc(100vw - 1.3rem)); }
+.floating-talk header { display:flex; gap:.4rem; align-items:center; } .floating-talk strong { margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.floating-talk button { min-height:2.6rem; min-width:2.6rem; border:0; border-radius:.4rem; }
+.floating-talk iframe { width:100%; height:clamp(200px,30vh,420px); border:0; }
+.talk-preview { margin-block:.5rem; width:100%; background:#514336; color:white; font:inherit; }
+.floating-talk a { color:#f1dec2; }
+
+.facebook-account { margin-block: 1rem; }
+.facebook-account form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+.facebook-account a { display: inline-block; font-weight: 600; }

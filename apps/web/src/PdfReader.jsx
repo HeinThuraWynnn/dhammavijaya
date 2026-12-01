@@ -1,0 +1,114 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { pdfCanvasSize } from './pdfViewport.js';
+import { localDay } from '@repo/shared';
+
+GlobalWorkerOptions.workerSrc = workerUrl;
+
+// Adapted from Bookworm's PdfReader. Keep each paint on its own canvas so a
+// cancelled PDF.js render cannot overwrite a newer page during rapid turns.
+export default function PdfReader({ book, my, close, saveReading }) {
+  const [pdf, setPdf] = useState(null);
+  const [page, setPage] = useState(1);
+  const [zoom, setZoom] = useState(1);
+  const [width, setWidth] = useState(0);
+  const [error, setError] = useState(false);
+  const [painted, setPainted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const stage = useRef(null);
+  const positionKey = 'dhamma-reader-page:' + book.id;
+
+  useEffect(() => {
+    const observer = new ResizeObserver(entries => setWidth(Math.floor(entries[0].contentRect.width)));
+    observer.observe(stage.current);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let task;
+    async function open() {
+      const source = book.file ? { data: new Uint8Array(await book.file.arrayBuffer()) } : { url: book.url };
+      if (cancelled) return;
+      task = getDocument({ ...source, useSystemFonts: true, isEvalSupported: false,
+        cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/pdfjs/standard_fonts/' });
+      const doc = await task.promise;
+      if (cancelled) return;
+      let last = 1;
+      try { last = Number(localStorage.getItem(positionKey)); } catch { /* optional persistence */ }
+      setPage(Math.max(1, Math.min(doc.numPages, Number.isInteger(last) ? last : 1)));
+      setPdf(doc);
+    }
+    open().catch(() => { if (!cancelled) setError(true); });
+    return () => { cancelled = true; task?.destroy(); };
+  }, [book, positionKey]);
+
+  useEffect(() => {
+    if (!pdf || !width) return;
+    let cancelled = false;
+    let renderTask;
+    setPainted(false);
+    setError(false);
+    async function paint() {
+      const sheet = await pdf.getPage(page);
+      if (cancelled) return;
+      const viewport = sheet.getViewport({ scale: width * zoom / sheet.getViewport({ scale: 1 }).width });
+      const size = pdfCanvasSize(viewport.width, viewport.height, window.devicePixelRatio);
+      const canvas = document.createElement('canvas');
+      canvas.width = size.width;
+      canvas.height = size.height;
+      canvas.style.width = Math.round(viewport.width) + 'px';
+      canvas.style.height = Math.round(viewport.height) + 'px';
+      const context = canvas.getContext('2d', { alpha: false });
+      context.imageSmoothingQuality = 'high';
+      renderTask = sheet.render({ canvasContext: context, viewport, transform: [size.ratio, 0, 0, size.ratio, 0, 0] });
+      await renderTask.promise;
+      if (cancelled) return;
+      stage.current.replaceChildren(canvas);
+      setPainted(true);
+      try { localStorage.setItem(positionKey, String(page)); } catch { /* optional persistence */ }
+    }
+    paint().catch(() => { if (!cancelled) setError(true); });
+    return () => { cancelled = true; renderTask?.cancel(); };
+  }, [pdf, page, width, zoom, positionKey]);
+
+  async function reflect(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const chapter = String(fields.get('chapter')).trim();
+    const note = String(fields.get('note')).trim();
+    if (!chapter || !note || saving) return;
+    setSaving(true);
+    const result = await saveReading({ id: crypto.randomUUID(), day: localDay(Date.now()), activity: 'reading',
+      detail: book.title + ' · ' + chapter, note });
+    setSaving(false);
+    if (result) { form.reset(); setSaved(true); }
+  }
+
+  return <section className="panel book-reader">
+    <button onClick={close}>{my ? 'စာအုပ်စင်သို့' : 'Back to books'}</button>
+    <h2>{book.title}</h2>
+    {pdf && <div className="reader-controls">
+      <button disabled={page <= 1} onClick={() => setPage(p => p - 1)}>{my ? 'ရှေ့စာမျက်နှာ' : 'Previous'}</button>
+      <label>{my ? 'စာမျက်နှာ' : 'Page'} <select value={page} onChange={e => setPage(Number(e.target.value))}>
+        {Array.from({ length: pdf.numPages }, (_, i) => <option key={i}>{i+1}</option>)}
+      </select> / {pdf.numPages}</label>
+      <button disabled={page >= pdf.numPages} onClick={() => setPage(p => p + 1)}>{my ? 'နောက်စာမျက်နှာ' : 'Next'}</button>
+      <label>{my ? 'ချဲ့ရန်' : 'Zoom'} <select value={zoom} onChange={e => setZoom(Number(e.target.value))}>
+        {[1,1.5,2].map(z => <option key={z} value={z}>{z*100}%</option>)}</select></label>
+    </div>}
+    {error ? <p role="alert">{my ? 'PDF စာမျက်နှာ ဖွင့်မရပါ။' : 'Unable to open this PDF page.'}</p>
+      : !painted && <p role="status">{my ? 'ဖွင့်နေသည်…' : 'Opening…'}</p>}
+    <div className="pdf-stage" ref={stage} aria-label={my ? 'စာမျက်နှာ' : 'PDF page'} />
+    {pdf && <details><summary>{my ? 'တစ်ခန်းဖတ်ပြီး မှတ်စုရေးမယ်' : 'Record a finished chapter'}</summary>
+      <form onSubmit={reflect} onChange={() => setSaved(false)}>
+        <label>{my ? 'အခန်း' : 'Chapter'} <input required name="chapter" maxLength="160" /></label>
+        <label>{my ? 'ဖတ်ပြီး မှတ်သားမိတာ' : 'What you learned'} <textarea required name="note" maxLength="3000" /></label>
+        <button disabled={saving}>{my ? 'မှတ်တမ်းသိမ်းမယ်' : 'Save reflection'}</button>
+        {saved && <span role="status">{my ? 'သိမ်းပြီးပါပြီ။' : 'Reflection saved.'}</span>}
+      </form></details>}
+  </section>;
+}

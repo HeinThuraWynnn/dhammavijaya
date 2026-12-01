@@ -3,14 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite apps/web",
-    "build": "vite build apps/web",
-    "preview": "vite preview apps/web",
-    "test": "node --test apps/web/src/*.test.js"
+    "dev": "pnpm run dev:web",
+    "dev:web": "pnpm --filter @repo/web dev",
+    "dev:mobile": "pnpm --filter @repo/mobile start",
+    "build": "pnpm --filter @repo/web build",
+    "preview": "pnpm --filter @repo/web preview",
+    "test": "node --test packages/shared/test/*.test.js apps/api/test/*.test.js",
+    "typecheck": "pnpm -r typecheck",
+    "build:mobile": "pnpm --filter @repo/mobile export"
   },
-  "dependencies": {
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "vite": "^8.4.0"
-  }
+  "packageManager": "pnpm@11.17.0"
 }

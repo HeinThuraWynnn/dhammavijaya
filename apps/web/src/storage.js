@@ -1,3 +1,5 @@
+import { emptyPractice } from '@repo/shared';
+
 let database;
 
 function openDatabase() {
@@ -20,6 +22,7 @@ function openDatabase() {
   return database;
 }
 
+/** @type {import('@repo/shared').PracticeStorage['updatePractice']} */
 export async function updatePractice(update) {
   const connection = await openDatabase();
   return new Promise((resolve, reject) => {
@@ -30,7 +33,7 @@ export async function updatePractice(update) {
     let failure;
     request.onsuccess = () => {
       try {
-        const previous = request.result ?? { active: null, history: [] };
+        const previous = request.result ?? emptyPractice();
         next = update(previous);
         if (next !== previous) store.put(next, 'state');
       } catch (error) {

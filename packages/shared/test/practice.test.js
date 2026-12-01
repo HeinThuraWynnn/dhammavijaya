@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { finish, reconcile, remainingSeconds } from './practice.js';
+import { finish, reconcile, remainingSeconds } from '../src/practice.ts';
 
 const active = { id: 'session', startedAt: 1000, deadline: 61000, kind: 'walking', localDay: '2026-12-1' };
 const state = { active, history: [] };

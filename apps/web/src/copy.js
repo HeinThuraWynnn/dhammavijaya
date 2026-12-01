@@ -1,5 +1,8 @@
 export const copy = {
   my: {
+    dhamma: 'တရားတော်', searchIntro: 'အတည်ပြုထားသော တရားတော်များကို ခေါင်းစဉ်၊ စာသားနှင့် အကြောင်းအရာအလိုက် ရှာဖွေပါ။',
+    searchLabel: 'တရားတော် ရှာဖွေရန်', catalogPending: 'စိစစ်အတည်ပြုပြီး ထုတ်ဝေထားသော တရားတော် မရှိသေးပါ။',
+    noMatches: 'ကိုက်ညီသော တရားတော် မတွေ့ပါ။', sourceLink: 'မူရင်းကို ဖွင့်ရန်',
     title: 'ဓမ္မဝိဇယ', today: 'ယနေ့', journal: 'မှတ်တမ်း', subtitle: 'တရားအားထုတ်ချိန်',
     intro: 'ထိုင်တရား သို့မဟုတ် စင်္ကြံအတွက် အချိန်သတ်မှတ်ပါ။',
     sitting: 'ထိုင်တရား', walking: 'စင်္ကြံ', duration: 'ကြာချိန်', minutes: 'မိနစ်', underMinute: '၁ မိနစ်အောက်',
@@ -11,6 +14,9 @@ export const copy = {
     retry: 'ပြန်စမ်းမည်', countdown: 'ကျန်ရှိချိန်', loading: 'ဖွင့်နေသည်…',
   },
   en: {
+    dhamma: 'Dhamma', searchIntro: 'Search approved teachings by title, text, or topic.',
+    searchLabel: 'Search teachings', catalogPending: 'Reviewed teachings will appear here once published.',
+    noMatches: 'No teachings match your search.', sourceLink: 'Open original source',
     title: 'Dhamma Vijaya', today: 'Today', journal: 'History', subtitle: 'Practice timer',
     intro: 'Set aside time for sitting or walking meditation.',
     sitting: 'Sitting', walking: 'Walking', duration: 'Duration', minutes: 'min', underMinute: 'Under 1 min',

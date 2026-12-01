@@ -1,14 +1,17 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
+import { localBooksApi } from '../api/local.js';
+
 export default defineConfig({
-  plugins: [{
+  plugins: [{ name: 'library-api', configureServer: localBooksApi, configurePreviewServer: localBooksApi }, {
     name: 'practice-offline-shell',
     apply: 'build',
     enforce: 'post',
     generateBundle(_options, bundle) {
-      const publicFiles = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+      const publicFiles = ['manifest.webmanifest', 'images.png', 'sayadaw-u-pandita.jpg', 'favicon.png', 'icon-192.png', 'icon-512.png',
+        ...['cmaps', 'standard_fonts'].flatMap(dir => readdirSync(new URL('./public/pdfjs/' + dir + '/', import.meta.url)).map(file => 'pdfjs/' + dir + '/' + file))];
       const template = readFileSync(new URL('./service-worker.js', import.meta.url), 'utf8');
       const files = ['/', ...Object.keys(bundle).filter((file) => file !== 'index.html').map((file) => '/' + file),
         ...publicFiles.map((file) => '/' + file)];

@@ -1,0 +1,77 @@
+export interface Book {
+  id: string;
+  collection: 'myanmar' | 'english';
+  number: string;
+  title: string;
+  url: string;
+}
+
+export interface YouTubeTalk {
+  id: string;
+  kind: 'video' | 'playlist' | 'channel';
+  youtube_id: string;
+  title: string;
+}
+
+export interface Teaching {
+  id: string;
+  title: string;
+  sourceUrl: string;
+  status: string;
+  review: string;
+  permission: string;
+  topics?: string[];
+  excerpt?: string;
+  locator?: string;
+}
+
+interface Session {
+  id: string;
+  kind: 'sitting' | 'walking';
+  samatha?: boolean;
+  localDay: string;
+  startedAt: number;
+}
+
+export interface ActiveSession extends Session {
+  deadline: number;
+}
+
+export interface PracticeSession extends Session {
+  endedAt: number;
+  completed: boolean;
+}
+
+export type MeritActivity = 'precepts' | 'reading' | 'offering' | 'listening' | 'sitting' | 'samatha';
+
+export interface MeritEntry {
+  id: string;
+  day: string;
+  activity: MeritActivity;
+  detail?: string;
+  note?: string;
+}
+
+export interface PracticeState {
+  active: ActiveSession | null;
+  history: PracticeSession[];
+  merit?: MeritEntry[];
+}
+
+export type LotusSeed = 'sila' | 'panna' | 'saddha' | 'viriya' | 'sati' | 'samadhi';
+export type SeedDates = Partial<Record<LotusSeed, string>>;
+
+export interface LotusFlower {
+  day: string;
+  large: boolean;
+  origins: SeedDates;
+  streak: number;
+}
+
+export interface LotusRecord {
+  flowers: LotusFlower[];
+  pending: SeedDates;
+  today: ReadonlySet<LotusSeed>;
+  best: number;
+  streak: number;
+}

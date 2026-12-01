@@ -1,0 +1,15 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #faf7ef; color: #302d23; font: 1.05rem/1.75 system-ui,sans-serif }
+header, main, footer { width: min(100% - 2.5rem, 44rem); margin: auto }
+header { padding: 1.6rem 0; border-bottom: 1px solid #cfc7b5 }
+header a { display: inline-flex; gap: .8rem; align-items: center; text-decoration: none; font-weight: 650 }
+header img { border-radius: 12px }
+main { padding: clamp(2rem, 7vw, 5rem) 0 }
+h1, h2 { font-family: Georgia,serif; line-height: 1.4 }
+h1 { font-size: clamp(2.2rem, 6vw, 4rem); margin: 0 }
+h2 { margin: 2rem 0 .4rem }
+.subtitle { color: #655942; margin-top: .5rem }
+.intro { font-size: 1.3rem; line-height: 2 }
+a { color: #584419; overflow-wrap: anywhere }
+.cta { display: inline-block; margin-top: 1rem; padding: .7rem 1.1rem; border-radius: .5rem; color: white; background: #4c422a; text-decoration: none }
+footer nav { display: flex; gap: 1.2rem; flex-wrap: wrap; padding: 1.5rem 0; border-top: 1px solid #cfc7b5 }

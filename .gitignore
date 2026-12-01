@@ -1,3 +1,13 @@
 node_modules/
 dist/
 .playwright-mcp/
+/apps/android/build/
+/artifacts/*.apk
+
+.wrangler/
+
+client_secret_*.apps.googleusercontent.com.json
+.DS_Store
+/content/sources/panditarama-english/*.pdf
+/content/sources/panditarama-english/*.epub
+/content/sources/panditarama-myanmar/*.pdf
