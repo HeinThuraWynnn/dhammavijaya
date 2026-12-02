@@ -28,6 +28,7 @@ export interface Teaching {
 interface Session {
   id: string;
   kind: 'sitting' | 'walking';
+  /** @deprecated Retained when reading older saved sessions. */
   samatha?: boolean;
   localDay: string;
   startedAt: number;

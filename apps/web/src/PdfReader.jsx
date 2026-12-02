@@ -68,11 +68,14 @@ export default function PdfReader({ book, my, close, saveReading }) {
       if (cancelled) return;
       stage.current.replaceChildren(canvas);
       setPainted(true);
-      try { localStorage.setItem(positionKey, String(page)); } catch { /* optional persistence */ }
+      try {
+        localStorage.setItem(positionKey, String(page));
+        if (!book.file) localStorage.setItem('dhamma-last-library-book', book.id);
+      } catch { /* optional persistence */ }
     }
     paint().catch(() => { if (!cancelled) setError(true); });
     return () => { cancelled = true; renderTask?.cancel(); };
-  }, [pdf, page, width, zoom, positionKey]);
+  }, [pdf, page, width, zoom, positionKey, book]);
 
   async function reflect(event) {
     event.preventDefault();
@@ -90,13 +93,13 @@ export default function PdfReader({ book, my, close, saveReading }) {
 
   return <section className="panel book-reader">
     <button onClick={close}>{my ? 'စာအုပ်စင်သို့' : 'Back to books'}</button>
-    <h2>{book.title}</h2>
+    <h2 lang={/\p{Script=Myanmar}/u.test(book.title) ? "my" : undefined}>{book.title}</h2>
     {pdf && <div className="reader-controls">
-      <button disabled={page <= 1} onClick={() => setPage(p => p - 1)}>{my ? 'ရှေ့စာမျက်နှာ' : 'Previous'}</button>
+      <button aria-label={my ? 'ရှေ့စာမျက်နှာ' : 'Previous page'} disabled={page <= 1} onClick={() => setPage(p => p - 1)}>‹</button>
       <label>{my ? 'စာမျက်နှာ' : 'Page'} <select value={page} onChange={e => setPage(Number(e.target.value))}>
         {Array.from({ length: pdf.numPages }, (_, i) => <option key={i}>{i+1}</option>)}
       </select> / {pdf.numPages}</label>
-      <button disabled={page >= pdf.numPages} onClick={() => setPage(p => p + 1)}>{my ? 'နောက်စာမျက်နှာ' : 'Next'}</button>
+      <button aria-label={my ? 'နောက်စာမျက်နှာ' : 'Next page'} disabled={page >= pdf.numPages} onClick={() => setPage(p => p + 1)}>›</button>
       <label>{my ? 'ချဲ့ရန်' : 'Zoom'} <select value={zoom} onChange={e => setZoom(Number(e.target.value))}>
         {[1,1.5,2].map(z => <option key={z} value={z}>{z*100}%</option>)}</select></label>
     </div>}

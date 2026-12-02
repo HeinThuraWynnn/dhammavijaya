@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { remainingSeconds, sessionDurationMs, sessionMeritSeeds, sessionProgress } from '@repo/shared';
-import { IconCheck, IconLotus, IconSitting, IconWalking } from './Icons.jsx';
+import { IconCheck, IconLotus } from './Icons.jsx';
 import { Dialog } from './ui.jsx';
 
 const RING_RADIUS = 98;
@@ -60,14 +60,10 @@ export function ActiveMeditation({ active, bell, t, busy, onComplete, onStop }) 
     .map((value) => String(value).padStart(2, '0'))
     .join(':');
   const dashOffset = RING_CIRCUMFERENCE * (1 - tick.progress);
-  const ModeIcon = active.kind === 'walking' ? IconWalking : IconSitting;
-
   return (
     <section className="panel active-practice" aria-label={t.subtitle}>
       <div className="session-pill">
-        <ModeIcon size={18} />
         <span>{t[active.kind]}</span>
-        {active.samatha && <span className="session-tag">{t.samathaShort}</span>}
       </div>
 
       <div className="progress-ring-wrap">
@@ -146,10 +142,7 @@ export function PracticeCompletion({ session, language, t, onReturn }) {
   const number = new Intl.NumberFormat(locale);
   const durationMs = sessionDurationMs(session);
   const seeds = sessionMeritSeeds(session);
-  const ModeIcon = session.kind === 'walking' ? IconWalking : IconSitting;
-  const typeLabel = session.samatha
-    ? `${t[session.kind]} · ${t.samathaShort}`
-    : t[session.kind];
+  const typeLabel = t[session.kind];
 
   return (
     <section className="panel completion-card" aria-label={session.completed ? t.completionTitle : t.savedTitle}>
@@ -168,7 +161,6 @@ export function PracticeCompletion({ session, language, t, onReturn }) {
         <div className="completion-row">
           <dt>{t.sessionType}</dt>
           <dd className="completion-type">
-            <ModeIcon size={18} />
             <span>{typeLabel}</span>
           </dd>
         </div>

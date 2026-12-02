@@ -8,7 +8,7 @@ Updated 2 December 2026 (`Asia/Bangkok`). The Web/PWA remains the visual baselin
 |---|---|---|
 | Merit emblem | Native rendered the six transparent PNG layers at the same position. Inactive tinting became a solid mask and hid neighboring petals. | Compose every petal around the shared center with the web order/rotations (0°, 60°, 120°, 180°, 240°), render inactive layers as reduced-opacity original colors, and overlay active layers. Responsive container remains square and centered. |
 | Merit controls | Seed status labels wrapped as an uneven four-plus-two layout. | Constrain seed controls to a balanced three-column layout with full touch-target height and Burmese-safe leading. |
-| Burmese typography | Several native styles used compact fixed leading. | Shared native typography now uses generous Burmese-safe line heights; web Burmese controls/headings use 1.9 leading. |
+| Burmese typography | Several native styles used compact fixed leading. | Shared native typography now uses generous Burmese-safe line heights; web and native Burmese text use a line height of twice the font size. |
 | Dhamma | Books and talks previously shared one flat list. | Mobile now has `ဓမ္မစာပေ` and `ဓမ္မတရားတော်များ` sub-tabs, Myanmar/English bookshelf tabs, and an in-app PDF.js viewer with page and zoom controls. |
 
 ## Visual evidence

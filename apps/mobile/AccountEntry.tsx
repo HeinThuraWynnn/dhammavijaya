@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, Image, Platform, Pressable, ScrollView, StatusBar as RNStatusBar, StyleSheet, Text, View } from 'react-native';
+import { Linking, Image, Platform, StatusBar as SystemBar, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { digestStringAsync, CryptoDigestAlgorithm, getRandomBytesAsync } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
@@ -49,6 +49,8 @@ export default function AccountEntry({ origin, children }: {
   origin: string;
   children: (account: Account | null, openAccount: () => void) => React.ReactNode;
 }) {
+  const { height: windowHeight } = useWindowDimensions();
+  const compact = windowHeight < 760;
   const [splash, setSplash] = useState(true);
   const [enter, setEnter] = useState(false);
   const [account, setAccount] = useState<Account | null>(null);
@@ -142,26 +144,27 @@ export default function AccountEntry({ origin, children }: {
   if (!splash && enter) return children(account, () => { setError(''); setEnter(false); });
 
   const copy = welcome[my ? 'my' : 'en'];
-  return <ScrollView contentInsetAdjustmentBehavior="automatic" style={styles.screen} contentContainerStyle={styles.page}>
+  return <SafeAreaView style={styles.safeScreen}>
+  <ScrollView alwaysBounceVertical={false} contentInsetAdjustmentBehavior="never" style={styles.screen} contentContainerStyle={[styles.page, compact && styles.compactPage]}>
     <StatusBar style="dark" />
     {!splash && <Pressable accessibilityRole="button" accessibilityLabel={copy.settings} style={styles.settings} onPress={() => void Linking.openSettings().catch(() => setError('settings'))}><Text style={styles.gear}>⚙</Text></Pressable>}
-    <View style={splash ? styles.splashBrand : styles.brand}>
-    <Image source={require('../web/public/icon-192.png')} style={styles.logo} accessible={false} />
+    <View style={[splash ? styles.splashBrand : styles.brand, compact && styles.compactBrand]}>
+    <Image source={require('../web/public/icon-192.png')} style={[styles.logo, compact && styles.compactLogo]} accessible={false} />
     {splash && <View style={styles.portraitFrame}>
-      <Image source={require('../web/public/sayadaw-u-pandita.jpg')} style={styles.portrait}
+      <Image source={require('../web/public/sayadaw-u-pandita.jpg')} style={[styles.portrait, compact && styles.compactPortrait]}
         accessibilityLabel="Sayadaw U Pandita" />
     </View>}
-    <Text accessibilityRole="header" style={styles.title}>ဓမ္မဝိဇယ</Text>
+    <Text accessibilityRole="header" style={[styles.title, compact && styles.compactTitle]}>ဓမ္မဝိဇယ</Text>
     <Text style={styles.subtitle}>Dhamma Vijaya</Text>
     {!splash && <>
       <Text accessibilityRole="header" style={[styles.heading, styles.welcomeHeading]}>{account?.display_name ?? copy.heading}</Text>
       {!account && <Text style={styles.note}>{copy.hint}</Text>}
     </>}
     </View>
-    {splash ? <View style={styles.dedicationCopy}>
+    {splash ? <View style={[styles.dedicationCopy, compact && styles.compactSection]}>
       <Text style={styles.descriptionEn}>In grateful remembrance of Sayadaw U Pandita,{'\n'}we offer Dhamma Vijaya as a gift of Dhamma.</Text>
       <Text style={styles.description}>ကျေးဇူးတော်ရှင် ပဏ္ဍိတာရာမ ဆရာတော်ဘုရားကြီး၏{'\n'}ဂုဏ်ကျေးဇူးတော်များကို အောက်မေ့လျက်{'\n'}ဓမ္မဒါန ဓမ္မဝိဇယ အက်ပလီကေးရှင်း</Text>
-    </View> : <View style={styles.actions}>
+    </View> : <View style={[styles.actions, compact && styles.compactSection]}>
       {account ? (
         <>
           <Pressable accessibilityRole="button" disabled={busy || restoring} style={styles.primary} onPress={() => setEnter(true)}>
@@ -184,8 +187,8 @@ export default function AccountEntry({ origin, children }: {
             })}
           </View>
           <View style={styles.row}><View style={styles.line}/><Text style={styles.note}>{copy.or}</Text><View style={styles.line}/></View>
-          <Pressable accessibilityRole="button" disabled={busy || restoring} style={styles.secondary} onPress={() => setEnter(true)}>
-            <Text style={styles.secondaryLabel}>{copy.prefix}<Text style={!my && styles.underline}>{copy.guest}</Text></Text>
+          <Pressable accessibilityRole="button" disabled={busy || restoring} style={styles.primary} onPress={() => setEnter(true)}>
+            <Text style={styles.primaryLabel}>{copy.prefix}<Text style={!my && styles.underline}>{copy.guest}</Text></Text>
           </Pressable>
           <Text style={styles.note}>{copy.note}</Text>
         </>
@@ -198,27 +201,29 @@ export default function AccountEntry({ origin, children }: {
         <Text style={styles.secondaryLabel}>{my ? 'English' : 'မြန်မာ'}</Text>
       </Pressable>
     </View>}
-  </ScrollView>;
+  </ScrollView>
+  </SafeAreaView>;
 }
-
-const androidTop = Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 24) : 0;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bgCanvas },
+  safeScreen: { flex: 1, paddingTop: Platform.OS === 'android' ? Math.max(24, SystemBar.currentHeight ?? 0) : undefined, paddingBottom: Platform.OS === 'android' ? spacing[3] : undefined, backgroundColor: colors.bgCanvas },
   page: {
     flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing[6],
-    paddingTop: spacing[6] + androidTop,
-    paddingBottom: spacing[8],
     gap: spacing[3],
   },
+  compactPage: { justifyContent: 'space-between', gap: spacing[2], paddingHorizontal: spacing[4] },
   logo: { width: 96, height: 96 },
   settings: { alignSelf: 'flex-end', minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' },
   gear: { fontSize: 22, color: colors.inkSecondary },
-  brand: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 18, gap: 4 },
+  brand: { alignItems: 'center', justifyContent: 'center', paddingVertical: 18, gap: 4 },
   splashBrand: { alignItems: 'center', gap: 8 },
+  compactBrand: { paddingVertical: spacing[1], gap: 2 },
+  compactLogo: { width: 72, height: 72 },
+  compactTitle: { fontSize: 22, lineHeight: 44 },
   welcomeHeading: { marginTop: 28 },
   row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   line: { flex: 1, height: 1, backgroundColor: colors.borderSubtle },
@@ -233,10 +238,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderSubtle,
   },
-  portrait: { width: 156, height: 228, borderRadius: radii.lg },
-  dedicationCopy: { gap: spacing[3], marginTop: spacing[2], maxWidth: 340 },
-  title: { fontSize: 26, lineHeight: 50, color: colors.inkPrimary, fontWeight: '700', textAlign: 'center' },
-  subtitle: { fontSize: 16, lineHeight: 30, color: colors.inkSecondary },
+  portrait: { width: 120, height: 176, borderRadius: radii.lg },
+  compactPortrait: { width: 86, height: 126 },
+  dedicationCopy: { gap: spacing[2], marginTop: spacing[1], maxWidth: 340 },
+  compactSection: { marginTop: spacing[1], gap: spacing[2] },
+  title: { fontSize: 26, lineHeight: 52, color: colors.inkPrimary, fontWeight: '700', textAlign: 'center' },
+  subtitle: { fontSize: 16, lineHeight: 32, color: colors.inkSecondary },
   descriptionEn: { ...typography.caption, color: colors.inkSecondary, textAlign: 'center' },
   description: { ...typography.bodySmall, color: colors.inkSecondary, textAlign: 'center' },
   heading: { ...typography.h2, fontWeight: '700', color: colors.inkPrimary, textAlign: 'center' },
@@ -250,7 +257,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     justifyContent: 'center',
   },
-  primaryLabel: { ...typography.body, lineHeight: 24, fontWeight: '700', color: colors.inkInverse, textAlign: 'center' },
+  primaryLabel: { ...typography.body, fontWeight: '700', color: colors.inkInverse, textAlign: 'center' },
   outlined: {
     minHeight: touchTargets.min,
     paddingVertical: spacing[2],
@@ -261,7 +268,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     justifyContent: 'center',
   },
-  outlinedLabel: { ...typography.bodySmall, lineHeight: 24, fontWeight: '600', color: colors.inkPrimary, textAlign: 'center' },
+  outlinedLabel: { ...typography.bodySmall, fontWeight: '600', color: colors.inkPrimary, textAlign: 'center' },
   secondary: { minHeight: 48, padding: spacing[2], justifyContent: 'center' },
   secondaryLabel: { ...typography.bodySmall, fontWeight: '600', color: colors.accentPrimary, textAlign: 'center' },
   errorText: { ...typography.bodySmall, color: colors.statusDanger, textAlign: 'center' },

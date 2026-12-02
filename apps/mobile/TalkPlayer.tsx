@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { colors, type YouTubeTalk } from '@repo/shared';
+import { colors, typography, type YouTubeTalk } from '@repo/shared';
 
 export default function TalkPlayer({ talk, my, close, minimized, onMinimize }: { talk: YouTubeTalk; my: boolean; close: () => void; minimized: boolean; onMinimize: () => void }) {
   const [playing, setPlaying] = useState(false);
@@ -28,14 +28,15 @@ export default function TalkPlayer({ talk, my, close, minimized, onMinimize }: {
           <Pressable accessibilityRole="button" style={styles.preview} onPress={() => { setError(false); setPlaying(true); }}>
             <Text style={styles.play}>{error ? (my ? 'ပြန်စမ်းမည်' : 'Retry') : (my ? '▶ တရားနာမယ်' : '▶ Play talk')}</Text>
           </Pressable>}
-        {error && <Text accessibilityRole="alert">{my ? 'ဖွင့်၍ မရပါ။' : 'Unable to open the talk.'}</Text>}
+        {error && <Text style={typography.body} accessibilityRole="alert">{my ? 'ဖွင့်၍ မရပါ။' : 'Unable to open the talk.'}</Text>}
         <View style={styles.actions}>
           <Pressable accessibilityRole="link" style={styles.action} onPress={() =>
             void Linking.openURL('https://www.youtube.com/' + original).catch(() => setError(true))}>
-            <Text>{my ? 'YouTube တွင် ဖွင့်ရန်' : 'Open on YouTube'}</Text>
+            <Text style={typography.body}>{my ? 'YouTube တွင် ဖွင့်ရန်' : 'Open on YouTube'}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={onMinimize} style={styles.action}>
-            <Text>{my ? 'ပိတ်ရန်' : 'Close'}</Text>
+          <Pressable accessibilityRole="button" onPress={onMinimize} style={styles.action}><Text style={typography.body}>{my ? 'ချုံ့ရန်' : 'Minimize'}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={close} style={styles.action}>
+            <Text style={typography.body}>{my ? 'ပိတ်ရန်' : 'Close'}</Text>
           </Pressable>
         </View>
       </View>
@@ -44,17 +45,17 @@ export default function TalkPlayer({ talk, my, close, minimized, onMinimize }: {
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, padding: 16, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bgOverlay },
+  overlay: { flex: 1, padding: 12, paddingBottom: 36, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: colors.bgOverlay },
   card: { width: '100%', maxWidth: 560, padding: 12, gap: 8, backgroundColor: colors.bgSurface, borderRadius: 12 },
-  title: { color: colors.inkPrimary, fontSize: 17, fontWeight: '600' },
-  video: { flex: 0, height: 240 },
-  preview: { height: 240, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgPlayer },
-  play: { color: colors.inkInverse, fontSize: 18 },
+  title: { color: colors.inkPrimary, fontSize: 17, lineHeight: 34, fontWeight: '600' },
+  video: { flex: 0, width: '100%', aspectRatio: 16 / 9 },
+  preview: { width: '100%', aspectRatio: 16 / 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgPlayer },
+  play: { color: colors.inkInverse, fontSize: 18, lineHeight: 36 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   action: { padding: 10, minHeight: 44, justifyContent: 'center' },
-  miniPlayer: { position: 'absolute', left: 12, right: 12, bottom: 82, zIndex: 20, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, backgroundColor: colors.bgPlayer, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8, elevation: 8 },
+  miniPlayer: { marginHorizontal: 12,  zIndex: 20, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, backgroundColor: colors.bgPlayer, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8, elevation: 8 },
   miniPlay: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentPrimary },
   miniPlayText: { color: colors.inkInverse, fontSize: 18 },
-  miniTitle: { flex: 1, color: colors.inkInverse, fontWeight: '600' },
+  miniTitle: { ...typography.bodySmall, flex: 1, color: colors.inkInverse, fontWeight: '600' },
   miniClose: { color: colors.inkInverse, fontSize: 26, paddingHorizontal: 8 },
 });

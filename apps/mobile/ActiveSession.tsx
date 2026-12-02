@@ -228,9 +228,9 @@ export function CompletionCard({
         <Text style={styles.detailLabel}>{labels.sessionType}</Text>
         <Text style={styles.detailValue}>{labels[session.kind]}</Text>
       </View>
-      {seeds.length > 0 && (
+        {seeds.length > 0 && (
         <View style={styles.meritNotice}>
-          <Text style={styles.meritNoticeTitle}>{labels.meritRecorded}</Text>
+            <Text style={styles.meritNoticeTitle}>{labels.meritRecorded}</Text>
           <Text style={styles.meritNoticeSeeds}>{seeds.map(seed => seedNames[seed] ?? seed).join(' · ')}</Text>
         </View>
       )}
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stopButtonText: { ...typography.body, lineHeight: 24, color: colors.inkPrimary, fontWeight: '600' },
+  stopButtonText: { ...typography.body, color: colors.inkPrimary, fontWeight: '600' },
   dimmed: { opacity: 0.6 },
   modalBackdrop: {
     flex: 1,
@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  continueButtonText: { ...typography.body, lineHeight: 24, color: colors.inkInverse, fontWeight: '700' },
+  continueButtonText: { ...typography.body, color: colors.inkInverse, fontWeight: '700' },
   confirmStopButton: {
     width: '100%',
     minHeight: touchTargets.primary,
@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  confirmStopButtonText: { ...typography.body, lineHeight: 24, color: colors.statusDanger, fontWeight: '600' },
+  confirmStopButtonText: { ...typography.body, color: colors.statusDanger, fontWeight: '600' },
   completionCard: {
     alignItems: 'stretch',
     backgroundColor: colors.bgSurface,

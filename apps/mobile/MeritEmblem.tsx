@@ -12,13 +12,16 @@ const petals = {
 
 export default function MeritEmblem({ lit, label }: { lit: readonly LotusSeed[]; label: string }) {
   return <View accessible accessibilityRole="image" accessibilityLabel={label} style={styles.emblem}>
-    <Image source={require('../web/public/icon-512.png')} style={[styles.layer, styles.dim]} />
-    {lit.map(seed => <Image key={seed} source={petals[seed]} style={styles.layer} />)}
+    <View style={styles.canvas}>
+      <Image resizeMode="contain" source={require('../web/public/icon-512.png')} style={[styles.layer, styles.dim]} />
+      {lit.map(seed => <Image resizeMode="contain" key={seed} source={petals[seed]} style={styles.layer} />)}
+    </View>
   </View>;
 }
 
 const styles = StyleSheet.create({
-  emblem: { width: '84%', maxWidth: 240, aspectRatio: 1, alignSelf: 'center', overflow: 'visible' },
+  emblem: { width: '84%', maxWidth: 240, alignSelf: 'center' },
+  canvas: { width: '100%', aspectRatio: 1 },
   layer: { position: 'absolute', width: '100%', height: '100%', left: 0, top: 0 },
   // Keep inactive petals recognizable; a tint overlay turns the transparent
   // PNG into a solid mask and hides active neighbouring petals.

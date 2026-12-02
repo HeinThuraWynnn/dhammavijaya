@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { groupSessionsByDay, parseLocalDay, sessionDurationMs } from '@repo/shared';
-import { IconSitting, IconWalking } from './Icons.jsx';
 import { StateBlock } from './ui.jsx';
 import { formatMinutes } from './PracticeSession.jsx';
 
@@ -44,18 +43,13 @@ export default function JournalView({ state, language, t, onGoToday }) {
               </header>
               <ul role="list" className="journal-list">
                 {group.sessions.map((session) => {
-                  const ModeIcon = session.kind === 'walking' ? IconWalking : IconSitting;
                   const durationMs = sessionDurationMs(session);
                   return (
                     <li key={session.id} className="journal-item">
                       <div className="journal-item-main">
-                        <span className="journal-item-icon" aria-hidden="true">
-                          <ModeIcon size={18} />
-                        </span>
                         <div>
                           <div className="journal-item-title">
                             <strong>{t[session.kind]}</strong>
-                            {session.samatha && <span className="session-tag">{t.samathaShort}</span>}
                           </div>
                           <div className="hint">{timeFormat.format(session.startedAt)}</div>
                         </div>

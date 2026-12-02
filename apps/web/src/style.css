@@ -1,28 +1,28 @@
 :root {
-  --bg-canvas: #F8F5ED;
+  --bg-canvas: #FAF8F2;
   --bg-surface: #FFFDF9;
-  --bg-subtle: #F1EADF;
+  --bg-subtle: #EFE9DD;
   --bg-tint: #EFE6D4;
   --bg-lotus-tint: #EDF2EA;
   --bg-overlay: rgba(48, 42, 36, 0.45);
   --bg-player: #28221C;
 
-  --ink-primary: #302A24;
+  --ink-primary: #262820;
   --ink-secondary: #5E5347;
   --ink-muted: #6B5E4F;
   --ink-inverse: #FFFDF9;
 
-  --accent-primary: #74502F;
+  --accent-primary: #49382A;
   --accent-warm: #8A623C;
   --accent-lotus: #586B50;
   --accent-lotus-strong: #475940;
-  --accent-gold-decorative: #B58B45;
+  --accent-gold-decorative: #A58A50;
   --accent-gold-text: #7A5B1F;
 
   --border-subtle: #E2D8C7;
   --border-control: #8D7B66;
   --status-danger: #8B3A2B;
-  --focus-ring: #74502F;
+  --focus-ring: #49382A;
 
   --font-sans: "Noto Sans Myanmar", "Pyidaungsu", "Myanmar Sangam MN", system-ui, -apple-system, sans-serif;
   --font-serif: "Noto Serif Myanmar", Georgia, "Times New Roman", serif;
@@ -65,12 +65,10 @@ body {
 }
 
 :lang(en) body { line-height: 1.65; }
-:lang(my), :lang(my) * { letter-spacing: 0; }
-
-/* Burmese requires 1.8–2.0 leading for stacked marks. Keep this explicit on
-   controls and headings too, since they commonly set their own line-height. */
-:lang(my) :is(button, input, select, textarea, h1, h2, h3, h4, p, label, summary, a, li, td, th) {
-  line-height: 1.9 !important;
+/* Include standalone Myanmar text in English views and native form controls. */
+:lang(my):where(:not(svg, svg *, .clock, .book-index)) {
+  letter-spacing: 0;
+  line-height: 2 !important;
 }
 
 a { color: var(--accent-primary); text-underline-offset: 0.18em; }
@@ -135,7 +133,7 @@ button:disabled { cursor: default; opacity: 0.6; }
 .error button,
 .facebook-account button,
 .merit button,
-.book-shelf button:not(.shelf-volume),
+.book-shelf button:not(.shelf-volume, .book-entry),
 .book-reader button,
 .talks button {
   display: inline-flex;
@@ -157,7 +155,7 @@ button:disabled { cursor: default; opacity: 0.6; }
 .btn:hover:not(:disabled),
 .language:hover:not(:disabled),
 .merit button:hover:not(:disabled),
-.book-shelf button:not(.shelf-volume):hover:not(:disabled),
+.book-shelf button:not(.shelf-volume, .book-entry):hover:not(:disabled),
 .book-reader button:hover:not(:disabled),
 .talks button:hover:not(:disabled) {
   background: var(--bg-subtle);
@@ -327,7 +325,7 @@ summary {
 
 .primary-nav-btn[aria-current="page"] {
   background: var(--bg-tint);
-  border-color: var(--accent-gold-decorative);
+  border-color: transparent;
   color: var(--accent-primary);
   font-weight: 700;
 }
@@ -350,9 +348,12 @@ summary {
     min-block-size: 2.75rem;
     padding: var(--space-2) var(--space-4);
     font-size: 0.95rem;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-surface);
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
   }
+  .primary-nav-btn[aria-current="page"] { border-bottom-color: var(--accent-primary); background: transparent; }
 }
 
 /* Main Layout */
@@ -390,10 +391,10 @@ h2 {
 .description { margin: 0.35rem 0 var(--space-5); color: var(--ink-secondary); }
 
 .panel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: clamp(1rem, 4vw, 1.75rem);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: clamp(0.5rem, 2vw, 1rem) 0;
 }
 
 form { display: grid; gap: var(--space-4); }
@@ -434,12 +435,18 @@ form { display: grid; gap: var(--space-4); }
 
 .clock {
   text-align: center;
-  font: 400 clamp(3.25rem, 15vw, 5.5rem)/1.15 Georgia, serif;
+  font: 400 clamp(4.25rem, 18vw, 7rem)/1.05 Georgia, serif;
   font-variant-numeric: lining-nums tabular-nums;
-  color: var(--accent-primary);
+  color: var(--ink-primary);
+  padding-block: clamp(1rem, 5vh, 2.75rem) 0.25rem;
 }
 
 .controls { display: grid; justify-items: center; gap: var(--space-3); }
+.controls .primary { width: min(100%, 22rem); min-block-size: 3.5rem; border-radius: var(--radius-sm); font-size: 1.05rem; }
+.panel form { max-width: 36rem; margin-inline: auto; gap: clamp(1rem, 4vh, 2rem); }
+.segmented { gap: var(--space-5); }
+.segmented-option { border-color: transparent; border-bottom: 2px solid var(--border-subtle); border-radius: 0; background: transparent; min-width: 9rem; }
+.segmented-option.is-selected { border-color: transparent; border-bottom-color: var(--accent-primary); background: transparent; color: var(--accent-primary); }
 .duration, .bell { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-block-size: 2.75rem; }
 .hint { color: var(--ink-muted); font-size: 0.9rem; line-height: 1.65; }
 .panel > .hint, .notice { text-align: center; }
@@ -547,17 +554,19 @@ form { display: grid; gap: var(--space-4); }
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3) var(--space-5);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .today-header .description { margin-bottom: 0; }
 .today-overview {
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-pill);
+  padding: var(--space-1) 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
 }
 .today-overview-label { color: var(--ink-secondary); font-size: 0.9rem; }
 .today-overview strong { color: var(--accent-primary); font-variant-numeric: tabular-nums; }
@@ -579,9 +588,9 @@ form { display: grid; gap: var(--space-4); }
   gap: 0.35rem;
   min-block-size: 2.75rem;
   padding: 0.45rem 0.9rem;
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--ink-primary);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -590,7 +599,7 @@ form { display: grid; gap: var(--space-4); }
 .preset-pill:hover:not(:disabled) { background: var(--bg-subtle); }
 .preset-pill.is-selected {
   background: var(--bg-tint);
-  border-color: var(--accent-primary);
+  border-color: transparent;
   color: var(--accent-primary);
   font-weight: 700;
 }
@@ -598,6 +607,9 @@ form { display: grid; gap: var(--space-4); }
 .practice-options {
   border-top: 1px solid var(--border-subtle);
   padding-top: var(--space-2);
+  max-width: 35rem;
+  margin-inline: auto;
+  width: 100%;
 }
 .practice-options summary {
   display: flex;
@@ -831,6 +843,16 @@ main.is-distraction-free {
 .cover-1 { background: #485649; }
 .cover-2 { background: #784d40; }
 
+.book-list { list-style: none; padding: 0; margin: var(--space-3) 0; border-top: 1px solid var(--border-subtle); }
+.book-list li { border-bottom: 1px solid var(--border-subtle); }
+.book-entry { width: 100%; min-height: 5rem; display: grid; grid-template-columns: 2.5rem 1fr auto; gap: var(--space-3); align-items: center; text-align: left; padding: var(--space-3) var(--space-2); background: transparent; border: 0; border-radius: 0; }
+.book-entry:hover { background: var(--bg-subtle); }
+.book-index { font: 1.35rem/1.2 Georgia, serif; color: var(--accent-warm); }
+.book-entry-copy { display: grid; gap: 0.15rem; min-width: 0; }
+.book-entry-copy strong { font-weight: 600; line-height: 1.65; overflow-wrap: anywhere; }
+.book-entry-copy small { color: var(--ink-muted); font-size: 0.85rem; line-height: 1.6; }
+.book-open { color: var(--accent-primary); font-size: 1.2rem; }
+
 .talks { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
 .talks h2 { margin: 0; }
 .talks select { width: 100%; }
@@ -954,3 +976,30 @@ dialog::backdrop {
     transition: none;
   }
 }
+
+/* Practice dial and library index */
+.panel form > .clock { display:grid; place-items:center; margin: .5rem auto; width:clamp(9rem,25vh,13rem); aspect-ratio:1; padding:0; border:1px solid var(--accent-gold-decorative); border-radius:50%; outline:1px solid var(--border-subtle); outline-offset:5px; font-size:clamp(2.25rem,6vw,3.25rem); }
+.header.is-quiet { display:none; }
+.btn-practice.primary { background:var(--accent-primary); }
+.library-sections { display:flex; flex-wrap:wrap; gap:1rem; border-bottom:1px solid var(--border-subtle); }
+.library-sections button { background:none; border:0; min-height:44px; padding:.35rem 0; }
+.library-sections [aria-pressed=true] { box-shadow:inset 0 -2px var(--accent-primary); font-weight:700; }
+.talks .listening-entry { display:grid; grid-template-columns:1fr auto; text-align:start; border:0; border-radius:0; border-bottom:1px solid var(--border-subtle); background:none; padding:1rem 0; }
+.listening-entry small { color:var(--ink-muted); grid-column:1; }
+.listening-entry strong { grid-column:1; overflow-wrap:anywhere; }
+.listening-entry span { grid-area:1/2/3/3; align-self:center; }
+.floating-talk iframe { height:auto; aspect-ratio:16/9; }
+.book-reader { background:var(--bg-subtle); }
+.pdf-stage canvas { display:block; margin:auto; }
+.journal-day.panel { border:0; border-radius:0; border-top:1px solid var(--border-control); background:transparent; }
+.practice-duration { display:flex; align-items:center; justify-content:center; gap:.75rem; }
+.practice-duration select { padding:.25rem .5rem; min-height:44px; }
+.panel form:has(.practice-duration) { gap:.85rem; }
+.panel form > .clock { width:clamp(8rem,18vh,11rem); }
+.book-shelf input[type=search] { display:block; width:100%; margin-block:.8rem; }
+body:has(.book-reader) .primary-nav, body:has(.book-reader) .header, body:has(.book-reader) .library-sections, main:has(.book-reader) > h1 { display:none; }
+main:has(.book-reader) { max-width:74rem; }
+.book-shelf .book-entry { display:grid; grid-template-columns:auto minmax(0,1fr) auto; text-align:start; border:0; border-radius:0; background:transparent; border-bottom:1px solid var(--border-subtle); padding:.8rem .3rem; }
+.book-shelf .book-list li:first-child .book-entry { background:var(--bg-subtle); border-inline-start:3px solid var(--accent-primary); padding-inline:1rem; }
+.header-actions .language { background:transparent; border:0; padding-inline:.5rem; }
+.book-shelf button.resume-reading { display:grid; justify-content:start; width:100%; margin-block:.75rem; border:0; border-left:3px solid var(--accent-primary); border-radius:0; background:var(--bg-subtle); text-align:start; }

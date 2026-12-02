@@ -85,7 +85,7 @@ test('journal groups sessions by localDay newest-first with accurate daily total
   assert.equal(parsed.getDate(), 9);
 });
 
-test('ten-minute Merit eligibility boundary matches lotusRecord exactly', () => {
+test('ten-minute sitting and walking sessions earn all practice seeds', () => {
   const day = '2026-12-1';
   const now = new Date(2026, 11, 1, 12, 0).getTime();
 
@@ -94,10 +94,10 @@ test('ten-minute Merit eligibility boundary matches lotusRecord exactly', () => 
   assert.equal(lotusRecord({ history: [under], merit: [] }, now).today.size, 0);
 
   const exactSitting = { id: 's', kind: 'sitting', samatha: false, localDay: day, startedAt: 0, endedAt: MERIT_SESSION_MIN_MS, completed: true };
-  assert.deepEqual(sessionMeritSeeds(exactSitting), ['viriya']);
-  assert.deepEqual([...lotusRecord({ history: [exactSitting], merit: [] }, now).today], ['viriya']);
+  assert.deepEqual(sessionMeritSeeds(exactSitting), ['viriya', 'sati', 'samadhi']);
+  assert.deepEqual([...lotusRecord({ history: [exactSitting], merit: [] }, now).today], ['viriya', 'sati', 'samadhi']);
 
-  const exactSamatha = { id: 'm', kind: 'sitting', samatha: true, localDay: day, startedAt: 0, endedAt: MERIT_SESSION_MIN_MS, completed: true };
-  assert.deepEqual(sessionMeritSeeds(exactSamatha), ['viriya', 'sati', 'samadhi']);
-  assert.deepEqual([...lotusRecord({ history: [exactSamatha], merit: [] }, now).today], ['viriya', 'sati', 'samadhi']);
+  const exactWalking = { id: 'w', kind: 'walking', localDay: day, startedAt: 0, endedAt: MERIT_SESSION_MIN_MS, completed: true };
+  assert.deepEqual(sessionMeritSeeds(exactWalking), ['viriya', 'sati', 'samadhi']);
+  assert.deepEqual([...lotusRecord({ history: [exactWalking], merit: [] }, now).today], ['viriya', 'sati', 'samadhi']);
 });

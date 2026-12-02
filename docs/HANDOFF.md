@@ -1,12 +1,12 @@
 # Dhamma Vijaya project handoff
 
-Snapshot taken on 2 December 2026 (Asia/Bangkok). The current working tree is a development preview on `main`, at commit `18684cb`, with 32 modified or untracked paths at the time of this update. Treat the working tree as the source for this snapshot until the intended files are reviewed and committed; a checkout of the commit alone does not include the uncommitted work described here.
+Snapshot taken on 2 December 2026 (Asia/Bangkok). This snapshot follows the UI refinement recorded in [UI_UX_PROGRESS.md](UI_UX_PROGRESS.md): responsive Web captures, Android practice/listening/PDF flows, and iOS simulator account evidence are now present in the worktree, alongside updated Web, Expo, shared logic, design docs and review artifacts. The project remains a development preview. Verification notes below are dated evidence; they do not imply a fresh complete release acceptance.
 
 ## Project-wide status on 2 December 2026
 
 The project has a working preview across the web/PWA, Android WebView demo and Expo Android/iOS app. Implemented scope includes Burmese-first practice timers and history, Merit activity records, book/PDF and YouTube catalogs, native account entry, and local plus Worker-backed catalog administration. The Content Studio has its own [implementation handoff](admin/ADMIN_PROGRESS.md); native parity and remaining device checks are in [NATIVE_UI_PARITY.md](NATIVE_UI_PARITY.md). This is a development preview, not a release-ready public product: teaching search has no catalog entries, content and branding clearance/review are pending, production OAuth/admin configuration needs a fresh check, and launch date, timezone, owners and release scope are undecided.
 
-Workspace verification notes are evidence from prior runs recorded in the documents below; they were not rerun for this project status update. Some notes refer to different checkpoints and command scopes, so use the dated and scoped entries rather than treating their test totals as one cumulative result. Current status: `main`, commit `18684cb`, 32 modified/untracked paths. Review `git status` and the diff before committing or transferring the project.
+Workspace verification notes are evidence from prior runs recorded in the documents below; they were not rerun for this handoff edit. Some notes refer to different checkpoints and command scopes, so use the dated and scoped entries rather than treating their test totals as one cumulative result. The current checkpoint includes uncommitted product/docs/evidence changes; use `git status` and the staged diff as the authoritative file list when committing. The latest scope and known gaps are in [UI_UX_PROGRESS.md](UI_UX_PROGRESS.md) and [NATIVE_UI_PARITY.md](NATIVE_UI_PARITY.md).
 
 ## Update on 2 December 2026 (Asia/Bangkok)
 
@@ -65,6 +65,8 @@ An earlier local check returned 55 books and 31 YouTube sources, HTTP 200 for a 
 ## Last recorded deployment
 
 The earlier deployment checkpoint recorded Worker version `a74d9dc9-b050-4363-b5bd-4ed0e6582a44`, successful homepage and catalog requests, D1 catalog migrations 0001–0002 applied, all 31 remote YouTube entries in draft and an empty R2 book bucket. That checkpoint predates the account and admin changes. The last Meta dashboard check recorded an unpublished app with tester access and callback registration pending. Current Worker version, remote migration history and provider dashboard settings were not rechecked for this update. [Worker configuration](../wrangler.jsonc) · [Migration files](../apps/api/migrations)
+
+The 2 December UI refinement checkpoint is documented in [UI_UX_PROGRESS.md](UI_UX_PROGRESS.md). This handoff does not claim a new production deployment or provider-configuration audit; check the Wrangler deployment result and live endpoints before calling the current source deployed.
 
 ## Handoff by workstream
 

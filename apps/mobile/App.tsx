@@ -1,6 +1,6 @@
 import AccountEntry from './AccountEntry';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Image, Platform, Pressable, ScrollView, StatusBar as RNStatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Image, Platform, StatusBar as SystemBar, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { colors, createCatalogClient, finish, hostedApiOrigin, localDay, lotusRecord, radii, reconcile, seedKeys, spacing, todayTotalMs, touchTargets, typography } from '@repo/shared';
 import type { PracticeSession, PracticeState, PracticeUpdate, Catalogs } from '@repo/shared';
@@ -64,7 +64,7 @@ const labels = {
     completedDuration: 'အားထုတ်ခဲ့သည့် ကြာချိန်',
     sessionType: 'အမျိုးအစား',
     meritRecorded: '၁၀ မိနစ်ပြည့်သဖြင့် ကုသိုလ်မှတ်တမ်းတွင် ထည့်သွင်းပြီးပါပြီ',
-    returnToToday: 'ယနေ့သို့ ပြန်သွားမည်',
+    returnToToday: 'တရားမှတ်မည်',
     viriya: 'ဝီရိယ', sati: 'သတိ', samadhi: 'သမာဓိ',
   },
   en: {
@@ -86,7 +86,7 @@ const labels = {
     completedDuration: 'Duration practiced',
     sessionType: 'Practice type',
     meritRecorded: 'Included in your private Merit record (10+ min)',
-    returnToToday: 'Return to Today',
+    returnToToday: 'Practice again',
     viriya: 'Vīriya', sati: 'Sati', samadhi: 'Samādhi',
   },
 };
@@ -98,6 +98,8 @@ export default function App() {
 }
 
 function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccount: () => void }) {
+  const { height: windowHeight } = useWindowDimensions();
+  const compact = windowHeight < 760;
   const [language, setLanguage] = useState<'my' | 'en'>('my');
   const [tab, setTab] = useState<'today' | 'merit' | 'talks'>('today');
   const showMerit = tab === 'merit';
@@ -108,7 +110,6 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
   const [note, setNote] = useState('');
   const [meritSaved, setMeritSaved] = useState(false);
   const [mode, setMode] = useState<Mode>('sitting');
-  const [samatha, setSamatha] = useState(false);
   const [duration, setDuration] = useState(15);
   const [practice, setPractice] = useState<PracticeState>();
   const [lastFinished, setLastFinished] = useState<PracticeSession | null>(null);
@@ -201,7 +202,7 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
       return {
         ...current,
         active: {
-          id: `mobile-${timestamp}-${current.history.length}`, kind: mode, samatha: mode === 'sitting' && samatha, localDay: localDay(timestamp),
+          id: `mobile-${timestamp}-${current.history.length}`, kind: mode, localDay: localDay(timestamp),
           startedAt: timestamp, deadline: timestamp + duration * 60_000,
         },
       };
@@ -252,15 +253,15 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
   }
 
   return (
-    <View style={styles.root}>
+    <SafeAreaView style={styles.root}>
       <StatusBar style="dark" />
-      <ScrollView key={tab} style={styles.screen} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
-        <View style={[styles.header, distractionFree && styles.headerQuiet]}>
+      <ScrollView alwaysBounceVertical={false} key={tab} style={styles.screen} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.page, compact && styles.compactPage]}>
+        {!distractionFree && <View style={styles.header}>
           <View style={styles.brand}>
             <Image source={require('../web/public/icon-192.png')} style={styles.logo} accessible={false} />
             <View>
               <Text style={styles.title} accessibilityRole="header">ဓမ္မဝိဇယ</Text>
-              <Text style={styles.subtitle}>Dhamma Vijaya</Text>
+
             </View>
           </View>
           {!distractionFree && (
@@ -273,7 +274,7 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
               </Pressable>
             </View>
           )}
-        </View>
+        </View>}
 
         {tab === 'talks' ? <>
           <Text accessibilityRole="header" style={styles.heading}>{talksLabel}</Text>
@@ -289,14 +290,16 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
             {talks.offline && <Text style={styles.muted}>{t.offline}</Text>}
             {!talks.items.length && <Text style={styles.muted}>{language === 'my' ? 'တရားတော် မရှိသေးပါ။' : 'No talks available yet.'}</Text>}
             {talks.items.map(talk => <Pressable key={talk.id} accessibilityRole="button"
-              style={styles.headerButton} onPress={() => { setTalkMinimized(false); setSelectedTalk(talk); }}>
-              <Text style={styles.headerButtonText}>{talk.title}</Text>
+              style={styles.collectionRow} onPress={() => { setTalkMinimized(false); setSelectedTalk(talk); }}>
+              <Text style={styles.muted}>YouTube · {talk.kind}</Text>
+              <Text style={styles.cardHeading}>{talk.title}</Text>
             </Pressable>)}
           </> : <Text style={styles.muted}>{talks ? t.catalogError : t.catalogLoading}</Text>}
         </> : showMerit ? <>
           <Text style={styles.heading} accessibilityRole="header">{merit.menu}</Text>
           <View style={styles.practice}>
-            <Text style={styles.cardHeading}>{merit.seeds} · {litSeeds.length}/6</Text>
+            <Text style={styles.cardHeading}>{merit.seeds}</Text>
+            <Text style={styles.muted}>{language === 'my' ? 'ယနေ့ မပြည့်သေးသော မျိုးစေ့များကို နောက်နေ့တွင် ဆက်လက်စုဆောင်းနိုင်ပါသည်။' : 'Seeds carry forward until all six form a lotus.'}</Text>
             <MeritEmblem lit={litSeeds} label={litNames.join(', ') || merit.empty} />
             <View style={styles.choices}>
               {seedKeys.map((seed, index) => (
@@ -402,10 +405,6 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
                   </Pressable>
                 ))}
               </View>
-              {mode === 'sitting' && <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: samatha }}
-                style={[styles.mode, samatha && styles.selected]} onPress={() => setSamatha(!samatha)}>
-                <Text style={[styles.option, samatha && styles.selectedText]}>{samatha ? '☑' : '☐'} {language === 'my' ? 'သမထတရားထိုင်ခြင်း' : 'Samatha meditation'}</Text>
-              </Pressable>}
               <View style={styles.clockFace}>
                 <Text style={styles.clock}>{setupClock}</Text>
                 <Text style={styles.clockMode}>{t[mode]}</Text>
@@ -432,11 +431,6 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
                 <Text accessibilityRole="header" style={styles.cardHeading}>{t.journal}</Text>
                 <Text style={styles.muted}>{practice ? `${practice.history.length} ${t.sessions}` : '—'}</Text>
                 <Text style={styles.muted}>{practice ? `${lotus?.flowers.length ?? 0} ${t.lotuses}` : '—'}</Text>
-              </View>
-              <View style={styles.summaryCard}>
-                <Text accessibilityRole="header" style={styles.cardHeading}>{t.dhamma}</Text>
-                {books && books !== 'unavailable' && <Text style={styles.muted}>{books.items.length} {t.books}</Text>}
-
               </View>
             </View>
           )}
@@ -479,24 +473,23 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
           </Pressable>
         </View>
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 
-const androidTop = Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 24) : 0;
-
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bgCanvas },
+  root: { flex: 1, paddingTop: Platform.OS === 'android' ? Math.max(24, SystemBar.currentHeight ?? 0) : undefined, paddingBottom: Platform.OS === 'android' ? spacing[3] : undefined, backgroundColor: colors.bgCanvas },
   screen: { flex: 1, backgroundColor: colors.bgCanvas },
   page: {
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
     paddingHorizontal: spacing[5],
-    paddingTop: spacing[4] + androidTop,
+    paddingTop: spacing[4],
     paddingBottom: spacing[8],
     gap: spacing[4],
   },
+  compactPage: { paddingTop: spacing[2], paddingBottom: spacing[3], gap: spacing[3] },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -506,10 +499,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.borderSubtle,
   },
+  collectionRow: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderControl },
   headerQuiet: { borderBottomColor: 'transparent' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], flexShrink: 1 },
   logo: { width: 40, height: 40 },
-  title: { color: colors.inkPrimary, fontSize: 19, lineHeight: 36, fontWeight: '700' },
+  title: { color: colors.inkPrimary, fontSize: 19, lineHeight: 38, fontWeight: '700' },
   subtitle: { color: colors.inkSecondary, fontSize: 13, lineHeight: 26 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   headerButton: {
@@ -523,7 +517,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderControl,
     backgroundColor: colors.bgSurface,
   },
-  headerButtonText: { ...typography.bodySmall, lineHeight: 27, color: colors.accentPrimary, fontWeight: '600' },
+  headerButtonText: { ...typography.bodySmall, color: colors.accentPrimary, fontWeight: '600' },
   todayHeader: { gap: spacing[2] },
   todayPill: {
     flexDirection: 'row',
@@ -539,11 +533,11 @@ const styles = StyleSheet.create({
   todayTotalValue: { ...typography.caption, color: colors.accentPrimary, fontWeight: '700' },
   heading: { ...typography.h1, color: colors.inkPrimary, fontWeight: '700' },
   practice: {
-    backgroundColor: colors.bgSurface,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    padding: spacing[4],
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    borderWidth: 0,
+    borderColor: 'transparent',
+    padding: spacing[1],
     gap: spacing[4],
   },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
@@ -551,48 +545,46 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     minWidth: '43%',
     minHeight: touchTargets.primary,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.borderControl,
+    borderRadius: 4,
+    borderWidth: 0,
+    borderColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing[3],
     paddingVertical: spacing[2],
-    backgroundColor: colors.bgSurface,
+    backgroundColor: 'transparent',
   },
   duration: {
     flexGrow: 1,
     minWidth: 74,
     minHeight: touchTargets.min,
     borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.borderControl,
+    borderWidth: 0,
+    borderColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing[3],
     paddingVertical: spacing[2],
-    backgroundColor: colors.bgSurface,
+    backgroundColor: 'transparent',
   },
-  selected: { backgroundColor: colors.bgTint, borderWidth: 1, borderColor: colors.accentPrimary },
+  selected: { backgroundColor: colors.bgTint, borderWidth: 0, borderColor: 'transparent' },
   option: { ...typography.bodySmall, color: colors.inkPrimary, textAlign: 'center' },
   selectedText: { color: colors.accentPrimary, fontWeight: '700' },
   clockFace: {
     alignSelf: 'center',
-    width: '86%',
-    maxWidth: 248,
-    minHeight: 164,
-    padding: spacing[4],
-    borderRadius: radii.xl,
+    minWidth: 168, minHeight: 168, aspectRatio: 1,
+    padding: spacing[2],
+    borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.accentGoldDecorative,
-    backgroundColor: colors.bgCanvas,
+    backgroundColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',
     gap: spacing[1],
   },
   clock: {
     ...typography.displayTimer,
-    color: colors.accentPrimary,
+    color: colors.inkPrimary,
     fontWeight: '300',
     fontVariant: ['tabular-nums'],
     textAlign: 'center',
@@ -607,19 +599,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  practiceAction: { backgroundColor: colors.accentLotusStrong },
-  primaryText: { ...typography.body, lineHeight: 29, color: colors.inkInverse, fontWeight: '700', textAlign: 'center' },
+  practiceAction: { backgroundColor: colors.accentPrimary },
+  primaryText: { ...typography.body, color: colors.inkInverse, fontWeight: '700', textAlign: 'center' },
   dimmed: { opacity: 0.6 },
   feedback: { gap: spacing[2], alignItems: 'flex-start' },
   summary: { gap: spacing[3] },
   summaryCard: {
-    flex: 1,
-    minWidth: 132,
-    backgroundColor: colors.bgSurface,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    padding: spacing[4],
+    borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingVertical: 12,
     gap: spacing[1],
   },
   cardHeading: { ...typography.h3, fontWeight: '700', color: colors.inkPrimary, marginBottom: spacing[1] },
@@ -660,7 +646,7 @@ const styles = StyleSheet.create({
     gap: spacing[2],
     paddingHorizontal: spacing[3],
     paddingTop: spacing[2],
-    paddingBottom: Platform.OS === 'ios' ? spacing[6] : spacing[3],
+    paddingBottom: spacing[2],
     backgroundColor: colors.bgSurface,
     borderTopWidth: 1,
     borderTopColor: colors.borderSubtle,
@@ -677,8 +663,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[1],
   },
   bottomTabSelected: {
-    backgroundColor: colors.bgTint,
-    borderColor: colors.accentGoldDecorative,
+    borderTopWidth: 2, borderTopColor: colors.accentPrimary, borderRadius: 0,
   },
   bottomTabLabel: { ...typography.caption, color: colors.inkSecondary, fontWeight: '600', textAlign: 'center' },
 });

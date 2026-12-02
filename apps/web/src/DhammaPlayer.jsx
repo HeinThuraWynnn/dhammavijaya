@@ -8,20 +8,21 @@ export function Talks({ my, onPreview }) {
   const [rows,setRows] = useState([]);
   const [failed,setFailed] = useState(false);
   const [attempt,retry] = useState(0);
-  const [selected,select] = useState('');
+  const [loading,setLoading] = useState(true);
   useEffect(() => {
     const controller = new AbortController();
-    setFailed(false);
+    setFailed(false); setLoading(true);
     catalog.youtube({ signal: controller.signal }).then(items => {
       if (!controller.signal.aborted) setRows(items);
-    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   },[attempt]);
-  const item = rows.find(row => row.id === selected) ?? rows[0];
   return <section className="panel talks"><h2>{my ? 'တရားနာရန်' : 'Dhamma talks'}</h2>
-    {item && <><select aria-label={my ? 'တရားရွေးရန်' : 'Choose a talk'} value={item.id} onChange={e => select(e.target.value)}>
-      {rows.map(r => <option key={r.id} value={r.id}>{r.title} · {r.kind}</option>)}</select>
-      <button className="primary" onClick={() => onPreview(item)}>{my ? 'ဖွင့်ကြည့်မယ်' : 'Open preview'}</button></>}
+    {rows.map(row => <button key={row.id} className="listening-entry" onClick={() => onPreview(row)}>
+      <small>YouTube · {row.kind}</small><strong>{row.title}</strong><span aria-hidden="true">›</span>
+    </button>)}
+    {loading && <p role="status">{my ? 'ဖွင့်နေသည်…' : 'Loading…'}</p>}
+    {!loading && !failed && !rows.length && <p>{my ? 'တရားတော် မရှိသေးပါ။' : 'No published talks yet.'}</p>}
     {failed && <button onClick={() => retry(attempt+1)}>{my ? 'စာရင်း ပြန်ဖွင့်ရန်' : 'Retry loading talks'}</button>}
   </section>;
 }
@@ -39,11 +40,11 @@ export function FloatingPlayer({item, close, my}) {
     <button className="mini-play" onClick={() => setMinimized(false)} aria-label={my ? 'Player ပြန်ဖွင့်ရန်' : 'Show player'}>
       {play ? '▶' : '▶'}
     </button>
-    <strong>{item.title}</strong>
+    <strong lang={/\p{Script=Myanmar}/u.test(item.title) ? "my" : undefined}>{item.title}</strong>
     <button onClick={close} aria-label={my ? 'ပိတ်ရန်' : 'Close player'}>×</button>
   </aside>;
   return <aside className={'floating-talk' + (expanded ? ' expanded' : '')} aria-label={item.title}>
-    <header><strong>{item.title}</strong><button onClick={()=>setExpanded(!expanded)} aria-label={my ? 'အရွယ်ပြောင်းရန်' : 'Resize player'}>{expanded ? '−' : '+'}</button>
+    <header><strong lang={/\p{Script=Myanmar}/u.test(item.title) ? "my" : undefined}>{item.title}</strong><button onClick={()=>setExpanded(!expanded)} aria-label={my ? 'အရွယ်ပြောင်းရန်' : 'Resize player'}>{expanded ? '−' : '+'}</button>
       <button onClick={()=>setMinimized(true)} aria-label={my ? 'အသေးချုံ့ရန်' : 'Minimize player'}>−</button>
       <button onClick={close} aria-label={my ? 'ပိတ်ရန်' : 'Close player'}>×</button></header>
     {play ? <iframe title={item.title} src={'https://www.youtube-nocookie.com'+embed+'autoplay=1&playsinline=1'}

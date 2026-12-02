@@ -13,10 +13,10 @@ export function sessionDurationMs(session: Pick<PracticeSession, 'startedAt' | '
 }
 
 export function sessionMeritSeeds(
-  session: Pick<PracticeSession, 'startedAt' | 'endedAt' | 'samatha'>,
+  session: Pick<PracticeSession, 'startedAt' | 'endedAt'>,
 ): readonly LotusSeed[] {
   if (sessionDurationMs(session) < MERIT_SESSION_MIN_MS) return [];
-  return session.samatha ? ['viriya', 'sati', 'samadhi'] : ['viriya'];
+  return ['viriya', 'sati', 'samadhi'];
 }
 
 export function sessionProgress(

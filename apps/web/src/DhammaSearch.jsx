@@ -6,14 +6,19 @@ import { searchTeachings } from '@repo/shared';
 
 export default function DhammaSearch({ t, my, saveReading, onPreview }) {
   const [query, setQuery] = useState('');
+  const [section, setSection] = useState('books');
   const available = searchTeachings(catalog, '');
   const results = searchTeachings(available, query);
   return (
     <>
       <h1>{t.dhamma}</h1>
-      <Talks my={my} onPreview={onPreview} />
-      <BookShelf my={my} saveReading={saveReading} />
-      <p className="description">{t.searchIntro}</p>
+      <nav className="library-sections" aria-label={t.dhamma}>
+        {Object.entries(my ? {books:'ဓမ္မစာပေ',talks:'တရားနာရန်',search:'ရှာရန်'} : {books:'Books',talks:'Listen',search:'Search teachings'}).map(([key,label]) =>
+          <button key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</button>)}
+      </nav>
+      {section === 'talks' && <Talks my={my} onPreview={onPreview} />}
+      {section === 'books' && <BookShelf my={my} saveReading={saveReading} />}
+      {section === 'search' && <><p className="description">{t.searchIntro}</p>
       <section className="panel history" aria-label={t.dhamma}>
         <label className="catalog-search">
           {t.searchLabel}
@@ -24,14 +29,14 @@ export default function DhammaSearch({ t, my, saveReading, onPreview }) {
           : <ul>{results.map((item) => (
             <li key={item.id}>
               <div>
-                <strong>{item.title}</strong>
+                <strong lang={/\p{Script=Myanmar}/u.test(item.title) ? "my" : undefined}>{item.title}</strong>
                 {item.excerpt && <p>{item.excerpt}</p>}
                 {item.locator && <p className="hint">{item.locator}</p>}
                 <a href={item.sourceUrl}>{t.sourceLink}</a>
               </div>
             </li>
           ))}</ul>}
-      </section>
+      </section></>}
     </>
   );
 }

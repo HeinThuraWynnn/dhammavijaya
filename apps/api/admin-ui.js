@@ -322,7 +322,7 @@ export const adminStyles = `
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: var(--bg-canvas); color: var(--ink-primary); font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-x: clip; }
-:lang(my) body { line-height: 1.8; }
+:lang(my) { line-height: 2 !important; }
 :lang(my), :lang(my) * { letter-spacing: 0; }
 a { color: var(--accent-primary); text-decoration: none; }
 a:hover { text-decoration: underline; }

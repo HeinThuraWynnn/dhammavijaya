@@ -13,3 +13,5 @@ h2 { margin: 2rem 0 .4rem }
 a { color: #584419; overflow-wrap: anywhere }
 .cta { display: inline-block; margin-top: 1rem; padding: .7rem 1.1rem; border-radius: .5rem; color: white; background: #4c422a; text-decoration: none }
 footer nav { display: flex; gap: 1.2rem; flex-wrap: wrap; padding: 1.5rem 0; border-top: 1px solid #cfc7b5 }
+
+:lang(my) { line-height: 2; }

@@ -6,7 +6,7 @@ import DhammaSearch from './DhammaSearch.jsx';
 import FacebookAccount from './FacebookAccount.jsx';
 import JournalView from './JournalView.jsx';
 import { ActiveMeditation, PracticeCompletion } from './PracticeSession.jsx';
-import { IconCheck, IconDhamma, IconJournal, IconLotus, IconSitting, IconToday, IconWalking } from './Icons.jsx';
+import { IconDhamma, IconJournal, IconLotus, IconToday } from './Icons.jsx';
 import { OfflineBanner, SegmentedControl } from './ui.jsx';
 import { copy } from './copy.js';
 import { finish, localDay, reconcile, todayTotalMs } from '@repo/shared';
@@ -44,9 +44,9 @@ function App() {
   }, []);
   const [language, setLanguage] = useState('my');
   const [talk, setTalk] = useState(null);
+  const [accountOpen,setAccountOpen] = useState(() => new URLSearchParams(location.search).has('login'));
   const [view, setView] = useState('today');
   const [kind, setKind] = useState('sitting');
-  const [samatha, setSamatha] = useState(false);
   const [duration, setDuration] = useState(15);
   const [bell, setBell] = useState(true);
   const [state, setState] = useState(null);
@@ -144,7 +144,7 @@ function App() {
       if (current.active) return current;
       return {
         ...current,
-        active: { id, kind, samatha: kind === 'sitting' && samatha, localDay: localDay(startedAt), startedAt, deadline: startedAt + duration * 60_000 },
+        active: { id, kind, localDay: localDay(startedAt), startedAt, deadline: startedAt + duration * 60_000 },
       };
     });
     if (next) channel.current?.postMessage('changed');
@@ -203,7 +203,6 @@ function App() {
 
   const tabLabels = { today: t.today, lotus: t.merit, dhamma: t.dhamma, journal: t.journal };
   const optionsSummary = [
-    kind === 'sitting' && samatha ? t.samathaShort : null,
     bell ? t.bellOn : t.bellOff,
   ].filter(Boolean).join(' · ');
 
@@ -217,6 +216,7 @@ function App() {
             <strong>{t.title}</strong>
           </div>
           <div className="header-actions">
+            <button className="language" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>{language === 'my' ? 'အကောင့်' : 'Account'}</button>
             <button
               type="button"
               className="language"
@@ -246,7 +246,7 @@ function App() {
       )}
       <main id="main-content" tabIndex={-1} className={distractionFree ? 'is-distraction-free' : undefined}>
         {!distractionFree && <OfflineBanner my={language === 'my'} />}
-        {!distractionFree && <FacebookAccount my={language === 'my'} />}
+        {!distractionFree && accountOpen && <FacebookAccount my={language === 'my'} />}
         {error && <div className="error"><p role="alert">{t.error}</p><button type="button" onClick={() => void sync()}>{t.retry}</button></div>}
         {view === 'today' ? (
           <>
@@ -254,7 +254,7 @@ function App() {
               <div className="today-header">
                 <div>
                   <h1>{t.subtitle}</h1>
-                  <p className="description">{t.intro}</p>
+
                 </div>
                 <div className="today-overview">
                   <span className="today-overview-label">{t.todayTotal}</span>
@@ -278,7 +278,7 @@ function App() {
                 session={lastFinished}
                 language={language}
                 t={t}
-                onReturn={() => setLastFinished(null)}
+                onReturn={() => { setLastFinished(null); setView('today'); }}
               />
             ) : (
               <section className="panel" aria-label={t.subtitle}>
@@ -290,44 +290,30 @@ function App() {
                     onChange={setKind}
                     disabled={!state || busy}
                     options={[
-                      { value: 'sitting', label: t.sitting, icon: <IconSitting size={18} /> },
-                      { value: 'walking', label: t.walking, icon: <IconWalking size={18} /> },
+                      { value: 'sitting', label: t.sitting },
+                      { value: 'walking', label: t.walking },
                     ]}
                   />
 
                   <div className="clock" aria-label={t.countdown}>{setupTime}</div>
 
-                  <fieldset className="duration-presets" disabled={!state || busy}>
-                    <legend className="visually-hidden">{t.duration}</legend>
-                    {durations.map((value) => {
-                      const selected = duration === value;
-                      return (
-                        <button
-                          key={value}
-                          type="button"
-                          className={selected ? 'preset-pill is-selected' : 'preset-pill'}
-                          aria-pressed={selected}
-                          onClick={() => setDuration(value)}
-                        >
-                          {selected && <IconCheck size={14} />}
-                          <span>{number.format(value)} {t.minutes}</span>
-                        </button>
-                      );
-                    })}
-                  </fieldset>
+                  <label className="practice-duration">{t.duration}
+                    <select disabled={!state || busy} value={duration} onChange={event => setDuration(Number(event.target.value))}>
+                      {durations.map(value => <option key={value} value={value}>{number.format(value)} {t.minutes}</option>)}
+                    </select>
+                  </label>
 
+                  <div className="controls">
+                    <button className="primary btn-practice" type="submit" disabled={!state || busy || error}>
+                      {state ? t.start : t.loading}
+                    </button>
+                  </div>
                   <details className="practice-options">
                     <summary>
                       <span>{t.practiceOptions}</span>
                       <span className="hint">{optionsSummary}</span>
                     </summary>
                     <div className="practice-options-body">
-                      {kind === 'sitting' && (
-                        <label className="bell">
-                          <input type="checkbox" checked={samatha} onChange={(e) => setSamatha(e.target.checked)} />
-                          <span>{t.samathaLabel}</span>
-                        </label>
-                      )}
                       <label className="bell">
                         <input type="checkbox" checked={bell} onChange={(event) => setBell(event.target.checked)} />
                         <span>{t.bell}</span>
@@ -336,11 +322,7 @@ function App() {
                     </div>
                   </details>
 
-                  <div className="controls">
-                    <button className="primary btn-practice" type="submit" disabled={!state || busy || error}>
-                      {state ? t.start : t.loading}
-                    </button>
-                  </div>
+
                 </form>
               </section>
             )}

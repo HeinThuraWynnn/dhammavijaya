@@ -110,3 +110,41 @@
 ## 6. Next Task
 
 Complete the remaining native parity screenshot matrix and iOS PDF/Merit verification. See [`NATIVE_UI_PARITY.md`](NATIVE_UI_PARITY.md).
+
+### 2 December 2026 — Editorial practice and library refinement
+- Web Today setup now uses an unboxed editorial composition: the clock is the focal point, sitting/walking and duration choices use quiet selection cues, the actual practice total is unboxed, and the primary action remains prominent.
+- Wider Web navigation now uses a restrained underline for selection. The mobile navigation keeps its safe-area-aware fixed placement.
+- Web Dhamma books now render as adaptive metadata-led rows rather than fabricated colored book spines and decorative wooden shelves. Titles remain actual catalog titles; PDF format is identified and local PDF selection remains available.
+- Expo practice setup now mirrors the quiet clock, frameless task area, and low-chrome option selection. Timer, storage, account, Merit, and catalog logic were not changed.
+- Updated `docs/DESIGN_SYSTEM.md` and added `docs/PRODUCT_EXPERIENCE.md` with design decisions and scope limits.
+- Verification: `pnpm --filter @repo/web build` passed; `pnpm --filter @repo/mobile typecheck` passed; `pnpm --filter @repo/mobile lint` passed; `git diff --check` passed.
+- Visual runtime evidence: not captured. Starting Vite failed with `listen EPERM` on both `0.0.0.0:5173` and `127.0.0.1:5173`; therefore Web screenshot inspection was unavailable. No emulator screenshot was captured during this pass. Do not treat this implementation as visual acceptance for Web, Android, or iOS.
+- Remaining work: comprehensive talks/player, PDF reader, Merit and Journal redesign; account/settings and language discoverability; runtime screenshots for Web and native; Burmese review and accessibility text scaling. This pass is a focused implementation slice, not the full requested redesign matrix.
+
+### 2 December 2026 — iOS simulator retry
+- Appium launched the installed Expo app on **iPhone 18 Pro, iOS 27.0**, simulator viewport **402×874 points**. Guest entry reached Today successfully.
+- Captured actual simulator PNGs (temporary files):
+  - Account entry: `/var/folders/_4/tz3rf9h5139904ty_ygwttvw0000gn/T/screenshot_1796157828635.png`
+  - Today after guest entry: `/var/folders/_4/tz3rf9h5139904ty_ygwttvw0000gn/T/screenshot_1796157844314.png`
+  - Merit tab: `/var/folders/_4/tz3rf9h5139904ty_ygwttvw0000gn/T/screenshot_1796157862508.png`
+  - Dhamma Talks tab: `/var/folders/_4/tz3rf9h5139904ty_ygwttvw0000gn/T/screenshot_1796157872836.png`
+- Native accessibility hierarchy confirmed the Burmese Today header, 15:00 clock, sitting/walking controls, duration choices, primary action, and nav entries. Guest and Merit/Talks tab navigation responded.
+- Android emulator attempt remains unavailable: Appium reports neither `ANDROID_HOME` nor `ANDROID_SDK_ROOT` is set. No Android runtime evidence is claimed.
+- The PNGs are in the system temporary directory, not committed workspace artifacts. Full screenshot-by-screenshot visual critique and longer flows (active timer, PDF, player playback) remain outstanding. Appium session was closed after capture.
+
+### December 2 redesign review
+
+Web captures in artifacts/design-review cover Today, Merit, library, Journal and dedication at 320, 390, 768 and 1365 CSS pixels. Desktop uses English after the dedication. Reviewing the first phone rendering led to replacing the multirow duration presets with a selector and placing Begin above bell settings. The iPhone simulator account screen was captured from a locally bundled build. The iOS before image shows completion and is not a matched account comparison.
+
+The shared/API regression suite passed 20 tests. Mobile lint, typecheck and web build passed. Android visual acceptance, all intermediate Merit states, external playback failures and the 466-page PDF still require runtime review.
+
+### 2 December 2026 — Current worktree status
+
+- The latest review added responsive design-review captures and deeper phone flow captures under `artifacts/`; these include Today, Merit, library, Journal, dedication, talk listening, active timer, stop confirmation, completion, and PDF page-restore evidence. See the files in `artifacts/` for the captured viewport and flow names.
+- Native refinements include a more compact duration selector, clearer primary action placement, Android status-bar spacing, Now Playing behavior, and adjustments to book, talk, PDF, Merit and account screens. Web refinements include responsive shelf and player behavior, PDF page handling, information pages, and typography/layout adjustments.
+- `docs/DESIGN_SYSTEM.md`, `docs/NATIVE_UI_PARITY.md`, and this progress record were updated to reflect the current design direction and evidence.
+- Verification results carried from the latest review: shared/API regression suite 20 tests passed; mobile lint and typecheck passed; web production build passed. `git diff --check` also passed for this worktree. These commands were recorded by the implementation review and are not rerun as part of this status edit.
+- Runtime evidence now includes Web responsive captures, Android emulator flows, and an iOS simulator account capture. This evidence improves confidence but does not close platform acceptance: Android/iOS full device coverage, remaining Merit states, external playback failures, Burmese editorial review, and accessible text scaling remain open.
+- Release status: development preview. This worktree has not yet been deployed as part of this checkpoint. Rebuild the web assets and inspect the Wrangler deploy output before updating the production Worker.
+
+Android release build succeeded using Android Studio's Java runtime. Captured account, Today, Merit and listening collection on emulator-5554. Android status-bar padding received a further minimum-height adjustment after capture. Web PDF QA opened the published 466-page book, navigated to page 466 and confirmed that reopening restored 466. The phone flow captures also show a local PDF, the listening sheet, active timer, stop confirmation and completion.

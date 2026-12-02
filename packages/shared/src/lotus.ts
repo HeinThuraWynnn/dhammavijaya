@@ -4,7 +4,7 @@ import { localDay } from './practice.ts';
 export const seedKeys: readonly LotusSeed[] = ['sila', 'panna', 'saddha', 'viriya', 'sati', 'samadhi'];
 const activitySeeds: Record<MeritActivity, LotusSeed[]> = {
   precepts: ['sila'], reading: ['panna', 'viriya'], offering: ['saddha'],
-  listening: ['viriya'], sitting: ['viriya'], samatha: ['viriya', 'sati', 'samadhi'],
+  listening: ['viriya'], sitting: ['viriya', 'sati', 'samadhi'], samatha: ['viriya', 'sati', 'samadhi'],
 };
 
 function ordinal(day: string) {
@@ -22,7 +22,7 @@ export function lotusRecord(state: Pick<PracticeState, 'history' | 'merit'>, now
   for (const entry of state.merit ?? []) record(entry.day, entry.activity);
   for (const session of state.history) {
     if (session.endedAt - session.startedAt >= 600000) {
-      record(session.localDay, session.samatha ? 'samatha' : 'sitting');
+      record(session.localDay, 'sitting');
     }
   }
   const flowers: LotusFlower[] = [];

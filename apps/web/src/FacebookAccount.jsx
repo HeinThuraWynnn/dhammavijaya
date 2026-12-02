@@ -16,7 +16,7 @@ export default function FacebookAccount({ my }) {
       .then(response => response.ok ? response.json() : null).then(setSession).catch(() => {});
     return () => controller.abort();
   }, []);
-  if (!session?.facebookEnabled && !session?.googleEnabled && !session?.account) return null;
+  if (!session?.facebookEnabled && !session?.googleEnabled && !session?.account) return <p className="account-note">{my ? 'ဧည့်သည်အဖြစ် အသုံးပြုနေပါသည်။' : 'Using guest access on this device.'}</p>;
   const labels = my ? { account: 'အကောင့်', heading: 'တရားအားထုတ်မှု စတင်ရန်', hint: 'စိတ်အေးချမ်းစွာ အားထုတ်ကြပါစို့။', or: 'သို့မဟုတ်', guest: 'အကောင့်မလိုဘဲ ဆက်သုံးမည်', note: 'မှတ်တမ်းများကို ဤစက်ထဲတွင်သာ သိမ်းဆည်းထားပါမည်။', signout: 'အကောင့်မှ ထွက်မယ်', google: 'Google ဖြင့် ဝင်မည်', facebook: 'Facebook ဖြင့် ဝင်မည်' } : { account: 'Account', heading: 'Begin practice', hint: 'Take a quiet moment to begin.', or: 'or', guest: 'Continue as Guest', note: 'Practice and merit records remain stored locally on this device.', signout: 'Sign out', google: 'Continue with Google', facebook: 'Continue with Facebook' };
   return <section className="account-entry panel" aria-label={labels.account}>
     <div className="account-brand"><img src="/icon-192.png" alt="" width="64" height="64" /><div><strong>ဓမ္မဝိဇယ</strong><span>Dhamma Vijaya</span></div></div>
