@@ -16,7 +16,7 @@ export default {
     const requestedPath = url.pathname;
     const path = requestedPath.startsWith('/preview/') ? requestedPath.slice('/preview'.length) : requestedPath;
     if (landingHost && requestedPath === '/') {
-      const landingUrl = new URL('/about/index.html', url);
+      const landingUrl = new URL('/about/', url);
       return env.ASSETS.fetch(new Request(landingUrl, request));
     }
     if (requestedPath === '/preview') return Response.redirect(new URL('/preview/', url), 308);
