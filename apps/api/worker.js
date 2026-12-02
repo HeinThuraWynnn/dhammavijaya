@@ -15,7 +15,7 @@ export default {
     const landingHost = url.hostname === 'dhammavijaya.dhammavijaya.workers.dev';
     const requestedPath = url.pathname;
     const path = requestedPath.startsWith('/preview/') ? requestedPath.slice('/preview'.length) : requestedPath;
-    if (landingHost && path === '/') {
+    if (landingHost && requestedPath === '/') {
       const landingUrl = new URL('/about/index.html', url);
       return env.ASSETS.fetch(new Request(landingUrl, request));
     }
