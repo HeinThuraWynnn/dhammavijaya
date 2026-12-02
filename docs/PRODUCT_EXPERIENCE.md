@@ -26,3 +26,4 @@ The web library separates books, listening and teaching search. Native books use
 - The browser preview lives at `/preview/`; its static bundle is built with `WEB_BASE_PATH=/preview/` so JS, styles, images and the service worker resolve within that path.
 - API and Content Studio routes remain on the Worker origin. OAuth callbacks keep using the existing root `/api/v1/auth/...` endpoints.
 - Privacy, data deletion and About information pages remain available from the landing footer.
+- The public Web preview reads published/admin-uploaded catalog PDFs only; opening a local PDF from the device is disabled for users.

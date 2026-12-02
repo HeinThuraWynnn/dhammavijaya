@@ -67,9 +67,5 @@ export default function BookShelf({ my, saveReading }) {
           </button>
         </li>)}</ol>
     </>}
-    <label>{my ? 'စက်ထဲမှ PDF ဖွင့်ရန်' : 'Open PDF from device'} <input type="file" accept="application/pdf,.pdf" onChange={e => {
-      const file = e.target.files?.[0];
-      if (file) setBook({ id: JSON.stringify([file.name,file.size,file.lastModified]), file, title:file.name });
-    }} /></label>
   </section>;
 }

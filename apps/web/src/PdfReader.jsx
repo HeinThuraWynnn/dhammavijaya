@@ -30,8 +30,7 @@ export default function PdfReader({ book, my, close, saveReading }) {
     let cancelled = false;
     let task;
     async function open() {
-      const source = book.file ? { data: new Uint8Array(await book.file.arrayBuffer()) } : { url: book.url };
-      if (cancelled) return;
+      const source = { url: book.url };
       task = getDocument({ ...source, useSystemFonts: true, isEvalSupported: false,
         cMapUrl: `${import.meta.env.BASE_URL}pdfjs/cmaps/`, cMapPacked: true,
         standardFontDataUrl: `${import.meta.env.BASE_URL}pdfjs/standard_fonts/` });
@@ -71,7 +70,7 @@ export default function PdfReader({ book, my, close, saveReading }) {
       setPainted(true);
       try {
         localStorage.setItem(positionKey, String(page));
-        if (!book.file) localStorage.setItem('dhamma-last-library-book', book.id);
+        localStorage.setItem('dhamma-last-library-book', book.id);
       } catch { /* optional persistence */ }
     }
     paint().catch(() => { if (!cancelled) setError(true); });
