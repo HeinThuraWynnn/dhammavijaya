@@ -13,6 +13,10 @@ Target date and commemorative timezone are open. The proposed public release com
 
 When the date is known, work backward from the launch gate and reserve time for device retests and teacher revisions. If approvals cannot be secured in time, seek a decision on holding the public release or commemorating with a separately labeled practice-tools preview. Missing rights or teacher review keeps the affected material unpublished.
 
+## Internal Android beta checkpoint — 2 December 2026
+
+The Expo Android beta APK is built and install-checked on an emulator. It includes the corrected native splash logo, Android system-bar safe areas, clearer sitting/walking mode selection and an Expo Updates client configured for the `beta` channel. This is an internal preview milestone, not a public release gate or evidence of production OTA delivery. No OTA bundle has been published; publishing and network/device verification remain open. See the [Android beta handoff](ANDROID_BETA.md) for the artifact hash, exact verification scope and build caveat.
+
 
 ## Preview checkpoint on 2 December 2026
 

@@ -13,7 +13,7 @@ const petals = {
 export default function MeritEmblem({ lit, label }: { lit: readonly LotusSeed[]; label: string }) {
   return <View accessible accessibilityRole="image" accessibilityLabel={label} style={styles.emblem}>
     <View style={styles.canvas}>
-      <Image resizeMode="contain" source={require('../web/public/icon-512.png')} style={[styles.layer, styles.dim]} />
+      <Image resizeMode="contain" source={require('../web/site-assets/icon-512.png')} style={[styles.layer, styles.dim]} />
       {lit.map(seed => <Image resizeMode="contain" key={seed} source={petals[seed]} style={styles.layer} />)}
     </View>
   </View>;

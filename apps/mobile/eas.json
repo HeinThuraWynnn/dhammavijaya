@@ -4,7 +4,9 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
-      }
+      },
+      "channel": "beta",
+      "environment": "preview"
     }
   }
 }

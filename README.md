@@ -46,6 +46,8 @@ pnpm build:mobile
 
 The iOS command opens the Xcode simulator. Set `EXPO_PUBLIC_API_ORIGIN` to point the app at a different HTTP(S) catalog API. It defaults to the deployed Dhamma Vijaya Worker. The Expo app opens to a Burmese-first practice screen with an English switch, sitting and walking timers, a Merit activity log with reading reflections, and Journal and catalog summaries. Mobile practice history is saved on the device. The full journal and reading screens are available in the web app.
 
+The Android internal beta APK, native splash and Android safe-area fixes, and the `beta` OTA update setup are recorded in the [Android beta handoff](docs/ANDROID_BETA.md). The APK is a local ignored artifact; the OTA channel has not received a new published bundle yet.
+
 ## Android demo
 
 Run `apps/android/build-demo.sh` after `pnpm install --frozen-lockfile`. The script uses Android SDK 36, Build Tools 36.0.0, and a JDK. It outputs a locally signed `artifacts/dhammavijaya-demo.apk` for sideloading on Android 8.0 or newer.

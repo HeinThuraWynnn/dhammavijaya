@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Linking, Image, Platform, StatusBar as SystemBar, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Linking, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { digestStringAsync, CryptoDigestAlgorithm, getRandomBytesAsync } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { openAuthSessionAsync } from 'expo-web-browser';
+import * as Updates from 'expo-updates';
 import { localDay, colors, radii, spacing, touchTargets, typography } from '@repo/shared';
 
 import { ProviderMark } from './ProviderMark';
@@ -82,6 +84,22 @@ export default function AccountEntry({ origin, children }: {
     return () => { active = false; controller.abort(); clearTimeout(timer); clearTimeout(restoreTimeout); };
   }, [origin]);
 
+  useEffect(() => {
+    if (!Updates.isEnabled || __DEV__) return;
+    let active = true;
+    void (async () => {
+      try {
+        const check = await Updates.checkForUpdateAsync();
+        if (!active || !check.isAvailable) return;
+        const fetched = await Updates.fetchUpdateAsync();
+        if (active && fetched.isNew) await Updates.reloadAsync();
+      } catch {
+        // Keep the embedded app available if the update service is unreachable.
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
   async function signIn(provider: Provider) {
     setBusy(true);
     setError('');
@@ -149,9 +167,9 @@ export default function AccountEntry({ origin, children }: {
     <StatusBar style="dark" />
     {!splash && <Pressable accessibilityRole="button" accessibilityLabel={copy.settings} style={styles.settings} onPress={() => void Linking.openSettings().catch(() => setError('settings'))}><Text style={styles.gear}>⚙</Text></Pressable>}
     <View style={[splash ? styles.splashBrand : styles.brand, compact && styles.compactBrand]}>
-    <Image source={require('../web/public/icon-192.png')} style={[styles.logo, compact && styles.compactLogo]} accessible={false} />
+    <Image source={require('../web/site-assets/icon-192.png')} style={[styles.logo, compact && styles.compactLogo]} accessible={false} />
     {splash && <View style={styles.portraitFrame}>
-      <Image source={require('../web/public/sayadaw-u-pandita.jpg')} style={[styles.portrait, compact && styles.compactPortrait]}
+      <Image source={require('../web/site-assets/sayadaw-u-pandita.jpg')} style={[styles.portrait, compact && styles.compactPortrait]}
         accessibilityLabel="Sayadaw U Pandita" />
     </View>}
     <Text accessibilityRole="header" style={[styles.title, compact && styles.compactTitle]}>ဓမ္မဝိဇယ</Text>
@@ -207,7 +225,7 @@ export default function AccountEntry({ origin, children }: {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bgCanvas },
-  safeScreen: { flex: 1, paddingTop: Platform.OS === 'android' ? Math.max(24, SystemBar.currentHeight ?? 0) : undefined, paddingBottom: Platform.OS === 'android' ? spacing[3] : undefined, backgroundColor: colors.bgCanvas },
+  safeScreen: { flex: 1, backgroundColor: colors.bgCanvas },
   page: {
     flexGrow: 1,
     justifyContent: 'center',

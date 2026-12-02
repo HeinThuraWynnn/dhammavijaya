@@ -1,6 +1,7 @@
 import AccountEntry from './AccountEntry';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Image, Platform, StatusBar as SystemBar, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AppState, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { colors, createCatalogClient, finish, hostedApiOrigin, localDay, lotusRecord, radii, reconcile, seedKeys, spacing, todayTotalMs, touchTargets, typography } from '@repo/shared';
 import type { PracticeSession, PracticeState, PracticeUpdate, Catalogs } from '@repo/shared';
@@ -46,7 +47,7 @@ type CatalogResult<T> = { items: T; offline: boolean } | 'unavailable';
 
 const labels = {
   my: {
-    today: 'ယနေ့ တရားအားထုတ်မှု', todayTab: 'ယနေ့', sitting: 'ထိုင်တရား', walking: 'စင်္ကြံ', minute: 'မိနစ်',
+    today: 'ယနေ့ တရားအားထုတ်မှု', todayTab: 'ယနေ့', sitting: 'ထိုင်တရား', walking: 'စင်္ကြံတရား', minute: 'မိနစ်',
     underMinute: '၁ မိနစ်အောက်', todayTotal: 'ယနေ့ အားထုတ်ချိန်',
     start: 'စတင်မည်', stop: 'ရပ်မည်', loading: 'မှတ်တမ်း ဖွင့်နေသည်…',
     error: 'မှတ်တမ်းကို အသုံးပြု၍ မရပါ။', retry: 'ပြန်စမ်းမည်',
@@ -68,7 +69,7 @@ const labels = {
     viriya: 'ဝီရိယ', sati: 'သတိ', samadhi: 'သမာဓိ',
   },
   en: {
-    today: 'Today’s practice', todayTab: 'Today', sitting: 'Sitting', walking: 'Walking', minute: 'min',
+    today: 'Today’s practice', todayTab: 'Today', sitting: 'Sitting', walking: 'Walking meditation', minute: 'min',
     underMinute: 'Under 1 min', todayTotal: 'Practice today',
     start: 'Begin practice', stop: 'End session', loading: 'Loading practice…',
     error: 'Practice storage is unavailable.', retry: 'Try again',
@@ -92,9 +93,11 @@ const labels = {
 };
 
 export default function App() {
-  return <AccountEntry origin={origin}>{(account, openAccount) => (
-    <PracticeApp key={account?.id ?? 'guest'} accountId={account?.id} openAccount={openAccount} />
-  )}</AccountEntry>;
+  return <SafeAreaProvider>
+    <AccountEntry origin={origin}>{(account, openAccount) => (
+      <PracticeApp key={account?.id ?? 'guest'} accountId={account?.id} openAccount={openAccount} />
+    )}</AccountEntry>
+  </SafeAreaProvider>;
 }
 
 function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccount: () => void }) {
@@ -258,7 +261,7 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
       <ScrollView alwaysBounceVertical={false} key={tab} style={styles.screen} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.page, compact && styles.compactPage]}>
         {!distractionFree && <View style={styles.header}>
           <View style={styles.brand}>
-            <Image source={require('../web/public/icon-192.png')} style={styles.logo} accessible={false} />
+            <Image source={require('../web/site-assets/icon-192.png')} style={styles.logo} accessible={false} />
             <View>
               <Text style={styles.title} accessibilityRole="header">ဓမ္မဝိဇယ</Text>
 
@@ -400,7 +403,7 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
               <View style={styles.choices}>
                 {modes.map(value => (
                   <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: mode === value }}
-                    onPress={() => setMode(value)} style={[styles.mode, mode === value && styles.selected]}>
+                    onPress={() => setMode(value)} style={[styles.mode, styles.practiceMode, mode === value && styles.selected, mode === value && styles.practiceModeSelected]}>
                     <Text style={[styles.option, mode === value && styles.selectedText]}>{t[value]}</Text>
                   </Pressable>
                 ))}
@@ -478,7 +481,7 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, paddingTop: Platform.OS === 'android' ? Math.max(24, SystemBar.currentHeight ?? 0) : undefined, paddingBottom: Platform.OS === 'android' ? spacing[3] : undefined, backgroundColor: colors.bgCanvas },
+  root: { flex: 1, backgroundColor: colors.bgCanvas },
   screen: { flex: 1, backgroundColor: colors.bgCanvas },
   page: {
     width: '100%',
@@ -542,8 +545,8 @@ const styles = StyleSheet.create({
   },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   mode: {
-    flexGrow: 1,
-    minWidth: '43%',
+    flexGrow: 0,
+    flexBasis: '48%',
     minHeight: touchTargets.primary,
     borderRadius: 4,
     borderWidth: 0,
@@ -554,6 +557,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[2],
     backgroundColor: 'transparent',
   },
+  practiceMode: { borderWidth: 1, borderColor: colors.borderControl, borderRadius: radii.md },
+  practiceModeSelected: { borderColor: colors.accentPrimary },
   duration: {
     flexGrow: 1,
     minWidth: 74,

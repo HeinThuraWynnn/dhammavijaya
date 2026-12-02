@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "org.dhammavijaya.mobile"
+      "package": "org.dhammavijaya.mobile",
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -26,8 +27,32 @@
     "plugins": [
       "expo-sqlite",
       "expo-web-browser",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "../web/site-assets/icon-192.png",
+          "imageWidth": 120,
+          "resizeMode": "contain",
+          "backgroundColor": "#FAF8F2"
+        }
+      ]
     ],
-    "scheme": "org.dhammavijaya.mobile"
+    "scheme": "org.dhammavijaya.mobile",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "0e835220-e239-4872-a2b1-f99fccb0b980"
+      }
+    },
+    "owner": "thomazw",
+    "updates": {
+      "url": "https://u.expo.dev/0e835220-e239-4872-a2b1-f99fccb0b980",
+      "requestHeaders": {
+        "expo-channel-name": "beta"
+      }
+    }
   }
 }
