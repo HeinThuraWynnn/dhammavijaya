@@ -11,6 +11,7 @@ import TalkPlayer from './TalkPlayer';
 import MobileBookShelf from './MobileBookShelf';
 import MeritEmblem from './MeritEmblem';
 import { localStorage } from './storage';
+import { connectivity, type ConnectivitySnapshot } from './connectivity';
 
 const origin = process.env.EXPO_PUBLIC_API_ORIGIN || hostedApiOrigin;
 const catalog = createCatalogClient(origin);
@@ -122,6 +123,7 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
   const [talkSection, setTalkSection] = useState<'books' | 'talks'>('talks');
   const [selectedTalk, setSelectedTalk] = useState<Catalogs['youtube'][number] | null>(null);
   const [talkMinimized, setTalkMinimized] = useState(false);
+  const [connection, setConnection] = useState<ConnectivitySnapshot>(connectivity.current());
   const talksLabel = language === 'my' ? 'တရားတော်များ' : 'Dhamma talks';
   const [storageError, setStorageError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -164,17 +166,24 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
   }, [updatePractice]);
 
   useEffect(() => {
+    const unsubscribe = connectivity.subscribe(setConnection);
+    void connectivity.check(origin + '/api/v1/books');
     void Promise.resolve().then(refresh);
     let controller = new AbortController();
     async function load<K extends keyof Catalogs>(kind: K, fetchItems: (options: RequestInit) => Promise<Catalogs[K]>,
       show: (result: CatalogResult<Catalogs[K]>) => void, signal: AbortSignal) {
+      const cached = await localStorage.readCatalog(origin, kind).catch(() => null);
+      if (cached && !signal.aborted) show({ items: cached.items, offline: true });
+      if (connectivity.current().status === 'OFFLINE') {
+        if (!cached && !signal.aborted) show('unavailable');
+        return;
+      }
       try {
         const items = await fetchItems({ signal });
         if (signal.aborted) return;
         show({ items, offline: false });
         await localStorage.writeCatalog(origin, kind, { items, fetchedAt: Date.now() }).catch(() => {});
       } catch {
-        const cached = await localStorage.readCatalog(origin, kind).catch(() => null);
         if (!signal.aborted) show(cached ? { items: cached.items, offline: true } : 'unavailable');
       }
     }
@@ -188,7 +197,12 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') { void refresh(); refreshCatalog(); }
     });
+    const unsubscribeConnectivity = connectivity.subscribe(state => {
+      if (state.status === 'ONLINE') refreshCatalog();
+    });
     return () => {
+      unsubscribe();
+      unsubscribeConnectivity();
       controller.abort();
       subscription.remove();
     };
@@ -278,6 +292,8 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
             </View>
           )}
         </View>}
+
+        {!distractionFree && tab !== 'today' && connection.status !== 'ONLINE' && <Text style={styles.networkHint}>{connection.status === 'OFFLINE' ? (language === 'my' ? 'အော့ဖ်လိုင်း · သိမ်းထားသော အကြောင်းအရာများကို ရနိုင်ပါသည်။' : 'Offline · saved content is available.') : connection.status === 'SERVER_UNAVAILABLE' ? (language === 'my' ? 'ဆာဗာကို ခဏတာ အသုံးမပြုနိုင်ပါ။' : 'The service is temporarily unavailable.') : connection.status === 'DEGRADED' ? (language === 'my' ? 'အင်တာနက်ချိတ်ဆက်မှု မတည်ငြိမ်ပါ။' : 'Internet access is limited.') : (language === 'my' ? 'ချိတ်ဆက်မှုကို စစ်ဆေးနေသည်။' : 'Checking connection.')}</Text>}
 
         {tab === 'talks' ? <>
           <Text accessibilityRole="header" style={styles.heading}>{talksLabel}</Text>
@@ -608,6 +624,7 @@ const styles = StyleSheet.create({
   primaryText: { ...typography.body, color: colors.inkInverse, fontWeight: '700', textAlign: 'center' },
   dimmed: { opacity: 0.6 },
   feedback: { gap: spacing[2], alignItems: 'flex-start' },
+  networkHint: { ...typography.caption, color: colors.inkSecondary, paddingVertical: spacing[1] },
   summary: { gap: spacing[3] },
   summaryCard: {
     borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingVertical: 12,

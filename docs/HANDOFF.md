@@ -2,6 +2,14 @@
 
 Snapshot taken on 2 December 2026 (Asia/Bangkok), after deployment of the public landing page and Web preview route. The Worker root serves the landing page; `/preview/` serves the Web app. User-facing Web PDF reading is restricted to published catalog items uploaded by an administrator. The project remains a development preview. Verification notes below are dated evidence; they do not imply a complete release acceptance.
 
+## Physical iOS install and offline work — 2 December 2026
+
+Xcode built a signed Release of `org.dhammavijaya.mobile`. Metro packages the PDF.js runtime and worker as local `.pdfjs` assets for the WebView. Both the iPhone 11 and iPad mini 7 installed the build. At the owner's request, MEOE was removed from the iPhone to free a development-profile app slot.
+
+Both devices denied the launch request with CoreDevice error 10002. Check developer trust on each device under Settings → General → VPN & Device Management, then open the app and record the result for each device. If launch is still denied after trust is confirmed, inspect the signing profile and entitlements. Physical-device UI and offline checks remain pending.
+
+This checkpoint also includes offline account entry, connectivity status, local book downloads and catalog eligibility metadata. Remote application of migration `0008_offline_book_metadata.sql` is unverified. See the [offline architecture](OFFLINE_ARCHITECTURE.md) and [offline QA matrix](OFFLINE_QA_MATRIX.md).
+
 ## Project-wide status on 2 December 2026
 
 The project has a working preview across the web/PWA, Android WebView demo and Expo Android/iOS app. Implemented scope includes Burmese-first practice timers and history, Merit activity records, book/PDF and YouTube catalogs, native account entry, and local plus Worker-backed catalog administration. The Content Studio has its own [implementation handoff](admin/ADMIN_PROGRESS.md); native parity and remaining device checks are in [NATIVE_UI_PARITY.md](NATIVE_UI_PARITY.md). This is a development preview, not a release-ready public product: teaching search has no catalog entries, content and branding clearance/review are pending, production OAuth/admin configuration needs a fresh check, and launch date, timezone, owners and release scope are undecided.

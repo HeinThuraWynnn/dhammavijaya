@@ -103,6 +103,9 @@ export function openCatalog() {
   if (!db.prepare("SELECT 1 FROM pragma_table_info('books') WHERE name='epub_key'").get()) {
     db.exec(readFileSync(dir('./migrations/0007_book_epub.sql'), 'utf8'));
   }
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('books') WHERE name='offline_download_allowed'").get()) {
+    db.exec(readFileSync(dir('./migrations/0008_offline_book_metadata.sql'), 'utf8'));
+  }
   const insert = db.prepare("INSERT OR IGNORE INTO books(id,collection,number,position,object_key,status) VALUES(?,?,?,?,?,'preview')");
   for (const collection of ['myanmar','english']) {
     const folder = dir('../../content/sources/panditarama-' + collection + '/');

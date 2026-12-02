@@ -4,6 +4,12 @@ export interface Book {
   number: string;
   title: string;
   url: string;
+  offline_download_allowed?: boolean;
+  starter_library?: boolean;
+  file_size_bytes?: number | null;
+  content_version?: string | null;
+  sha256?: string | null;
+  distribution_clearance?: string | null;
 }
 
 export interface YouTubeTalk {

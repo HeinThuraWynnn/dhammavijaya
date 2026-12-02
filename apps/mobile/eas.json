@@ -1,5 +1,10 @@
 {
   "build": {
+    "ios-preview": {
+      "distribution": "internal",
+      "channel": "beta",
+      "environment": "preview"
+    },
     "preview": {
       "distribution": "internal",
       "android": {

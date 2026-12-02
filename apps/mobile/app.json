@@ -25,6 +25,10 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-asset",
+        { "assets": ["./assets/pdfjs"] }
+      ],
       "expo-sqlite",
       "expo-web-browser",
       "expo-secure-store",

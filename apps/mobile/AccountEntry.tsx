@@ -6,12 +6,14 @@ import { digestStringAsync, CryptoDigestAlgorithm, getRandomBytesAsync } from 'e
 import * as SecureStore from 'expo-secure-store';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import * as Updates from 'expo-updates';
+import NetInfo from '@react-native-community/netinfo';
 import { localDay, colors, radii, spacing, touchTargets, typography } from '@repo/shared';
 
 import { ProviderMark } from './ProviderMark';
 import { importGuestDay } from './storage';
 
 type StoredSession = { token: string; importDay?: string };
+type CachedAccount = Account;
 
 async function storedSession(): Promise<StoredSession | null> {
   const raw = await SecureStore.getItemAsync(sessionKey);
@@ -32,6 +34,7 @@ const welcome = {
 function signupDay() { return localDay(Date.now()); }
 
 const sessionKey = 'dhammavijaya-facebook-session';
+const accountCacheKey = 'dhammavijaya-cached-account';
 type Provider = 'google' | 'facebook';
 const providers = ['google', 'facebook'] as const;
 
@@ -56,6 +59,7 @@ export default function AccountEntry({ origin, children }: {
   const [splash, setSplash] = useState(true);
   const [enter, setEnter] = useState(false);
   const [account, setAccount] = useState<Account | null>(null);
+  const [verificationUnavailable, setVerificationUnavailable] = useState(false);
   const [restoring, setRestoring] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -70,13 +74,27 @@ export default function AccountEntry({ origin, children }: {
     void (async () => {
       const session = await storedSession();
       if (!session) return;
-      const current = await sessionInfo(origin, session.token, controller.signal);
-      if (!active) return;
-      if (current.account) {
-        await finishImport(session, current.account);
-        if (active) setAccount(current.account);
+      try {
+        const current = await sessionInfo(origin, session.token, controller.signal);
+        if (!active) return;
+        if (current.account) {
+          await finishImport(session, current.account);
+          await SecureStore.setItemAsync(accountCacheKey, JSON.stringify(current.account));
+          if (active) setAccount(current.account);
+        } else {
+          await SecureStore.deleteItemAsync(sessionKey);
+          await SecureStore.deleteItemAsync(accountCacheKey);
+        }
+      } catch {
+        const network = await NetInfo.fetch().catch(() => null);
+        if (network?.isConnected === false || network?.isInternetReachable === false || controller.signal.aborted) {
+          const cached = await SecureStore.getItemAsync(accountCacheKey);
+          if (active && cached) {
+            setAccount(JSON.parse(cached) as CachedAccount);
+            setVerificationUnavailable(true);
+          }
+        }
       }
-      else await SecureStore.deleteItemAsync(sessionKey);
     })().catch(() => {}).finally(() => {
       clearTimeout(restoreTimeout);
       if (active) setRestoring(false);
@@ -130,7 +148,9 @@ export default function AccountEntry({ origin, children }: {
       const current = await sessionInfo(origin, token);
       if (!current.account) throw new Error('Account not found');
       await finishImport(session, current.account);
+      await SecureStore.setItemAsync(accountCacheKey, JSON.stringify(current.account));
       setAccount(current.account);
+      setVerificationUnavailable(false);
       setEnter(true);
     } catch {
       setError('failed');
@@ -151,7 +171,9 @@ export default function AccountEntry({ origin, children }: {
         if (!response.ok) throw new Error('Sign out failed');
       }
       await SecureStore.deleteItemAsync(sessionKey);
+      await SecureStore.deleteItemAsync(accountCacheKey);
       setAccount(null);
+      setVerificationUnavailable(false);
     } catch {
       setError('signout');
     } finally {
@@ -179,6 +201,7 @@ export default function AccountEntry({ origin, children }: {
       {!account && <Text style={styles.note}>{copy.hint}</Text>}
     </>}
     </View>
+    {!splash && verificationUnavailable && <Text style={styles.note}>{label('အင်တာနက်မရသဖြင့် အကောင့်ကို ယာယီအတည်မပြုနိုင်ပါ။ ဤစက်ရှိ မှတ်တမ်းများကို ဆက်ကြည့်နိုင်ပါသည်။', 'Session verification is unavailable. You can continue with this device’s local records; protected server features remain unavailable.')}</Text>}
     {splash ? <View style={[styles.dedicationCopy, compact && styles.compactSection]}>
       <Text style={styles.descriptionEn}>In grateful remembrance of Sayadaw U Pandita,{'\n'}we offer Dhamma Vijaya as a gift of Dhamma.</Text>
       <Text style={styles.description}>ကျေးဇူးတော်ရှင် ပဏ္ဍိတာရာမ ဆရာတော်ဘုရားကြီး၏{'\n'}ဂုဏ်ကျေးဇူးတော်များကို အောက်မေ့လျက်{'\n'}ဓမ္မဒါန ဓမ္မဝိဇယ အက်ပလီကေးရှင်း</Text>
