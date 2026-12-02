@@ -145,12 +145,18 @@ The shared/API regression suite passed 20 tests. Mobile lint, typecheck and web 
 - `docs/DESIGN_SYSTEM.md`, `docs/NATIVE_UI_PARITY.md`, and this progress record were updated to reflect the current design direction and evidence.
 - Verification results carried from the latest review: shared/API regression suite 20 tests passed; mobile lint and typecheck passed; web production build passed. `git diff --check` also passed for this worktree. These commands were recorded by the implementation review and are not rerun as part of this status edit.
 - Runtime evidence now includes Web responsive captures, Android emulator flows, and an iOS simulator account capture. This evidence improves confidence but does not close platform acceptance: Android/iOS full device coverage, remaining Merit states, external playback failures, Burmese editorial review, and accessible text scaling remain open.
-- Release status: development preview. This worktree has not yet been deployed as part of this checkpoint. Rebuild the web assets and inspect the Wrangler deploy output before updating the production Worker.
+- Release status: development preview. A later deployment in this worktree now serves the landing page at `/` and the app at `/preview/`; see the deployment update below.
 
 ### 2 December 2026 — Landing page and preview URL
 
 - The Worker root now serves the public About/landing page. The web app is linked from `/preview/` and built with that base path; API and Content Studio paths continue using the Worker origin.
 - Landing page copy explains the product and browser-local preview, and links to About, privacy and data-deletion pages.
-- Deployment and route verification are pending for this change.
+- Deployed Worker version `7c7c7e8e-f646-4b9c-9c83-f8eea5bc8bd2` serves the landing and preview routes. Live checks returned HTTP 200 for `/`, `/preview/`, its JavaScript bundle, and `/api/v1/books`.
+
+### 2 December 2026 — Web library access policy
+
+- Removed the device-local PDF picker from the Web Books screen and removed the reader's local `File` loading path. Web users can read published catalog PDFs uploaded by an administrator.
+- The Android WebView demo retains its existing local PDF picker; the restriction applies to the Web preview.
+- Verified with `WEB_BASE_PATH=/preview/ pnpm build` and a source check for the removed picker labels/input. The updated Worker deployment is version `7c7c7e8e-f646-4b9c-9c83-f8eea5bc8bd2`; live `/preview/` and `/api/v1/books` requests returned HTTP 200.
 
 Android release build succeeded using Android Studio's Java runtime. Captured account, Today, Merit and listening collection on emulator-5554. Android status-bar padding received a further minimum-height adjustment after capture. Web PDF QA opened the published 466-page book, navigated to page 466 and confirmed that reopening restored 466. The phone flow captures also show a local PDF, the listening sheet, active timer, stop confirmation and completion.
