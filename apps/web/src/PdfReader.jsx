@@ -33,7 +33,8 @@ export default function PdfReader({ book, my, close, saveReading }) {
       const source = book.file ? { data: new Uint8Array(await book.file.arrayBuffer()) } : { url: book.url };
       if (cancelled) return;
       task = getDocument({ ...source, useSystemFonts: true, isEvalSupported: false,
-        cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/pdfjs/standard_fonts/' });
+        cMapUrl: `${import.meta.env.BASE_URL}pdfjs/cmaps/`, cMapPacked: true,
+        standardFontDataUrl: `${import.meta.env.BASE_URL}pdfjs/standard_fonts/` });
       const doc = await task.promise;
       if (cancelled) return;
       let last = 1;

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { localDay, lotusRecord, seedKeys } from '@repo/shared';
 import { drawCard } from './lotusCard.js';
 
+const appAsset = (path) => `${import.meta.env.BASE_URL}${path}`;
+
 const names = {
   my: ['သီလ', 'ပညာ', 'သဒ္ဓါ', 'ဝီရိယ', 'သတိ', 'သမာဓိ'],
   en: ['Sīla', 'Paññā', 'Saddhā', 'Vīriya', 'Sati', 'Samādhi'],
@@ -73,8 +75,8 @@ export default function Lotus({ state, save, language }) {
       <div className="merit-emblem" role="img" aria-label={illuminated.length
         ? illuminated.map(key => names[language][seedKeys.indexOf(key)]).join('၊ ')
         : label('မျိုးစေ့ မရှိသေးပါ', 'No seeds collected yet')}>
-        <img className="emblem-base" src="/icon-512.png" alt="" />
-        {seedKeys.map(key => <img key={key} src="/icon-512.png" alt=""
+        <img className="emblem-base" src={appAsset('icon-512.png')} alt="" />
+        {seedKeys.map(key => <img key={key} src={appAsset('icon-512.png')} alt=""
           className={'emblem-section region-' + key + (illuminated.includes(key) ? ' is-lit' : '')} />)}
       </div>
       <div className="merit-caption" role="status">

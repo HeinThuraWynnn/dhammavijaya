@@ -147,4 +147,10 @@ The shared/API regression suite passed 20 tests. Mobile lint, typecheck and web 
 - Runtime evidence now includes Web responsive captures, Android emulator flows, and an iOS simulator account capture. This evidence improves confidence but does not close platform acceptance: Android/iOS full device coverage, remaining Merit states, external playback failures, Burmese editorial review, and accessible text scaling remain open.
 - Release status: development preview. This worktree has not yet been deployed as part of this checkpoint. Rebuild the web assets and inspect the Wrangler deploy output before updating the production Worker.
 
+### 2 December 2026 — Landing page and preview URL
+
+- The Worker root now serves the public About/landing page. The web app is linked from `/preview/` and built with that base path; API and Content Studio paths continue using the Worker origin.
+- Landing page copy explains the product and browser-local preview, and links to About, privacy and data-deletion pages.
+- Deployment and route verification are pending for this change.
+
 Android release build succeeded using Android Studio's Java runtime. Captured account, Today, Merit and listening collection on emulator-5554. Android status-bar padding received a further minimum-height adjustment after capture. Web PDF QA opened the published 466-page book, navigated to page 466 and confirmed that reopening restored 466. The phone flow captures also show a local PDF, the listening sheet, active timer, stop confirmation and completion.

@@ -12,10 +12,24 @@ const headers = {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const path = url.pathname;
+    const landingHost = url.hostname === 'dhammavijaya.dhammavijaya.workers.dev';
+    const requestedPath = url.pathname;
+    const path = requestedPath.startsWith('/preview/') ? requestedPath.slice('/preview'.length) : requestedPath;
+    if (landingHost && path === '/') {
+      const landingUrl = new URL('/about/index.html', url);
+      return env.ASSETS.fetch(new Request(landingUrl, request));
+    }
+    if (requestedPath === '/preview') return Response.redirect(new URL('/preview/', url), 308);
     if (path.startsWith('/api/v1/auth/')) return accounts(request, env, url);
     if (path === '/admin' || path.startsWith('/admin/')) return admin(request, env, path);
-    if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (!path.startsWith('/api/')) {
+      if (requestedPath.startsWith('/preview/')) {
+        const assetUrl = new URL(request.url);
+        assetUrl.pathname = path === '/sw.js' ? '/preview/sw.js' : path || '/';
+        return env.ASSETS.fetch(new Request(assetUrl, request));
+      }
+      return env.ASSETS.fetch(request);
+    }
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (!['GET','HEAD'].includes(request.method)) return new Response(null, {status:405, headers});
     if (path === '/api/v1/youtube') {

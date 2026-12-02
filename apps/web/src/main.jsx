@@ -14,6 +14,7 @@ import { updatePractice } from './storage.js';
 import './style.css';
 
 const durations = [5, 10, 15, 20, 30, 45, 60];
+const appAsset = (path) => `${import.meta.env.BASE_URL}${path}`;
 const navTabs = [
   { id: 'today', Icon: IconToday },
   { id: 'lotus', Icon: IconLotus },
@@ -184,10 +185,10 @@ function App() {
     return (
       <main className="dedication" lang="en">
         <div className="dedication-top">
-          <img className="dedication-logo" src="/icon-192.png" alt="" width="54" height="54" />
+          <img className="dedication-logo" src={appAsset('icon-192.png')} alt="" width="54" height="54" />
         </div>
         <figure className="dedication-figure">
-          <img className="dedication-portrait" src="/sayadaw-u-pandita.jpg" alt="Sayadaw U Pandita" width="633" height="925" />
+          <img className="dedication-portrait" src={appAsset('sayadaw-u-pandita.jpg')} alt="Sayadaw U Pandita" width="633" height="925" />
         </figure>
         <div className="dedication-title">
           <h1>Dhamma Vijaya <br /><span lang="my">(ဓမ္မဝိဇယ)</span></h1>
@@ -212,7 +213,7 @@ function App() {
       <header className={distractionFree ? 'header is-quiet' : 'header'}>
         <div className="header-inner">
           <div className="brand">
-            <img src="/icon-192.png" alt="" width="36" height="36" />
+            <img src={appAsset('icon-192.png')} alt="" width="36" height="36" />
             <strong>{t.title}</strong>
           </div>
           <div className="header-actions">
@@ -353,5 +354,6 @@ function App() {
 createRoot(document.getElementById('root')).render(<App />);
 
 if (import.meta.env.PROD && location.hostname !== 'appassets.androidplatform.net' && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch((error) => console.error('Offline setup failed', error));
+  const basePath = import.meta.env.BASE_URL;
+  navigator.serviceWorker.register(`${basePath}sw.js`, { scope: basePath }).catch((error) => console.error('Offline setup failed', error));
 }
