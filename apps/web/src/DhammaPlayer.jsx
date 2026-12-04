@@ -4,11 +4,12 @@ import { createCatalogClient, hostedApiOrigin } from '@repo/shared';
 const android = location.hostname === 'appassets.androidplatform.net';
 const catalog = createCatalogClient(android ? hostedApiOrigin : location.origin);
 
-export function Talks({ my, onPreview }) {
+export function Talks({ my, onPreview, onRecord }) {
   const [rows,setRows] = useState([]);
   const [failed,setFailed] = useState(false);
   const [attempt,retry] = useState(0);
   const [loading,setLoading] = useState(true);
+  const [recording, setRecording] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
     setFailed(false); setLoading(true);
@@ -18,9 +19,9 @@ export function Talks({ my, onPreview }) {
     return () => controller.abort();
   },[attempt]);
   return <section className="panel talks"><h2>{my ? 'တရားနာရန်' : 'Dhamma talks'}</h2>
-    {rows.map(row => <button key={row.id} className="listening-entry" onClick={() => onPreview(row)}>
+    {rows.map(row => <div key={row.id} className="listening-entry-wrap"><button className="listening-entry" onClick={() => onPreview(row)}>
       <small>YouTube · {row.kind}</small><strong>{row.title}</strong><span aria-hidden="true">›</span>
-    </button>)}
+    </button><button type="button" disabled={recording === row.id} onClick={async () => { setRecording(row.id); try { await onRecord?.(row); } finally { setRecording(null); } }}>{recording === row.id ? (my ? 'သိမ်းနေသည်…' : 'Saving…') : (my ? 'တရားနာပြီး မှတ်ရန်' : 'Record listening')}</button></div>)}
     {loading && <p role="status">{my ? 'ဖွင့်နေသည်…' : 'Loading…'}</p>}
     {!loading && !failed && !rows.length && <p>{my ? 'တရားတော် မရှိသေးပါ။' : 'No published talks yet.'}</p>}
     {failed && <button onClick={() => retry(attempt+1)}>{my ? 'စာရင်း ပြန်ဖွင့်ရန်' : 'Retry loading talks'}</button>}

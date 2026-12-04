@@ -4,9 +4,9 @@ import BookShelf from './BookShelf.jsx';
 import catalog from '../../../content/teachings/catalog.json';
 import { searchTeachings } from '@repo/shared';
 
-export default function DhammaSearch({ t, my, saveReading, onPreview }) {
+export default function DhammaSearch({ t, my, saveReading, onPreview, onRecordListening, initialSection = 'books' }) {
   const [query, setQuery] = useState('');
-  const [section, setSection] = useState('books');
+  const [section, setSection] = useState(initialSection);
   const available = searchTeachings(catalog, '');
   const results = searchTeachings(available, query);
   return (
@@ -16,7 +16,7 @@ export default function DhammaSearch({ t, my, saveReading, onPreview }) {
         {Object.entries(my ? {books:'ဓမ္မစာပေ',talks:'တရားနာရန်',search:'ရှာရန်'} : {books:'Books',talks:'Listen',search:'Search teachings'}).map(([key,label]) =>
           <button key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</button>)}
       </nav>
-      {section === 'talks' && <Talks my={my} onPreview={onPreview} />}
+      {section === 'talks' && <Talks my={my} onPreview={onPreview} onRecord={onRecordListening} />}
       {section === 'books' && <BookShelf my={my} saveReading={saveReading} />}
       {section === 'search' && <><p className="description">{t.searchIntro}</p>
       <section className="panel history" aria-label={t.dhamma}>

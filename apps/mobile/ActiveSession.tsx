@@ -1,5 +1,6 @@
+import GlassButton from './GlassButton';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Modal, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { colors, radii, remainingSeconds, sessionDurationMs, sessionMeritSeeds, sessionProgress, spacing, touchTargets, typography } from '@repo/shared';
 import type { ActiveSession as ActiveSessionModel, LotusSeed, PracticeSession } from '@repo/shared';
@@ -114,7 +115,7 @@ export function ActiveSession({
   const dashOffset = RING_CIRCUMFERENCE * (1 - progressValue);
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, styles.timerCard]}>
       <View style={styles.modePill}>
         <Text style={styles.modePillText}>{labels[session.kind]}</Text>
       </View>
@@ -148,14 +149,14 @@ export function ActiveSession({
 
       <Text style={styles.hint}>{labels.activeHint}</Text>
 
-      <Pressable
+      <GlassButton
         accessibilityRole="button"
         disabled={busy}
         onPress={() => setConfirmVisible(true)}
         style={({ pressed }) => [styles.stopButton, (busy || pressed) && styles.dimmed]}
       >
         <Text style={styles.stopButtonText}>{labels.stop}</Text>
-      </Pressable>
+      </GlassButton>
 
       <Modal
         transparent
@@ -171,25 +172,25 @@ export function ActiveSession({
               {labels.elapsedSoFar}: {formatSessionMinutes(tick.elapsedMs, labels)}
             </Text>
             <View style={styles.modalActions}>
-              <Pressable
+              <GlassButton
                 accessibilityRole="button"
                 disabled={busy}
                 onPress={() => setConfirmVisible(false)}
-                style={({ pressed }) => [styles.continueButton, (busy || pressed) && styles.dimmed]}
+                style={({ pressed }) => [styles.continueButton, styles.pairedAction, (busy || pressed) && styles.dimmed]}
               >
                 <Text style={styles.continueButtonText}>{labels.continueMeditating}</Text>
-              </Pressable>
-              <Pressable
+              </GlassButton>
+              <GlassButton
                 accessibilityRole="button"
                 disabled={busy}
                 onPress={() => {
                   setConfirmVisible(false);
                   void onConfirmStop();
                 }}
-                style={({ pressed }) => [styles.confirmStopButton, (busy || pressed) && styles.dimmed]}
+                style={({ pressed }) => [styles.confirmStopButton, styles.pairedAction, (busy || pressed) && styles.dimmed]}
               >
                 <Text style={styles.confirmStopButtonText}>{labels.endAndSave}</Text>
-              </Pressable>
+              </GlassButton>
             </View>
           </View>
         </View>
@@ -234,9 +235,9 @@ export function CompletionCard({
           <Text style={styles.meritNoticeSeeds}>{seeds.map(seed => seedNames[seed] ?? seed).join(' · ')}</Text>
         </View>
       )}
-      <Pressable accessibilityRole="button" onPress={onReturn} style={({ pressed }) => [styles.continueButton, pressed && styles.dimmed]}>
+      <GlassButton accessibilityRole="button" onPress={onReturn} style={({ pressed }) => [styles.continueButton, pressed && styles.dimmed]}>
         <Text style={styles.continueButtonText}>{labels.returnToToday}</Text>
-      </Pressable>
+      </GlassButton>
     </View>
   );
 }
@@ -251,6 +252,7 @@ const styles = StyleSheet.create({
     gap: spacing[4],
     alignItems: 'center',
   },
+  timerCard: { flexGrow: 1 },
   modePill: {
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[1],
@@ -283,7 +285,8 @@ const styles = StyleSheet.create({
   },
   hint: { ...typography.caption, color: colors.inkMuted, textAlign: 'center' },
   stopButton: {
-    width: '100%',
+    marginTop: 'auto',
+    alignSelf: 'center',
     minHeight: touchTargets.primary,
     paddingVertical: spacing[3],
     paddingHorizontal: spacing[4],
@@ -313,9 +316,9 @@ const styles = StyleSheet.create({
   modalTitle: { ...typography.h2, color: colors.inkPrimary, fontWeight: '700' },
   modalBody: { ...typography.bodySmall, color: colors.inkSecondary },
   modalMeta: { ...typography.bodySmall, color: colors.inkPrimary, fontWeight: '600' },
-  modalActions: { gap: spacing[2], marginTop: spacing[2] },
+  modalActions: { flexDirection: 'row', gap: spacing[2], marginTop: spacing[2] },
   continueButton: {
-    width: '100%',
+    alignSelf: 'center',
     minHeight: touchTargets.primary,
     paddingVertical: spacing[3],
     paddingHorizontal: spacing[4],
@@ -326,7 +329,7 @@ const styles = StyleSheet.create({
   },
   continueButtonText: { ...typography.body, color: colors.inkInverse, fontWeight: '700' },
   confirmStopButton: {
-    width: '100%',
+    alignSelf: 'center',
     minHeight: touchTargets.primary,
     paddingVertical: spacing[3],
     paddingHorizontal: spacing[4],
@@ -337,6 +340,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pairedAction: { flex: 1, minWidth: 0, alignSelf: 'stretch', paddingHorizontal: spacing[2] },
   confirmStopButtonText: { ...typography.body, color: colors.statusDanger, fontWeight: '600' },
   completionCard: {
     alignItems: 'stretch',

@@ -2,6 +2,12 @@
 
 Snapshot taken on 2 December 2026 (Asia/Bangkok), after deployment of the public landing page and Web preview route. The Worker root serves the landing page; `/preview/` serves the Web app. User-facing Web PDF reading is restricted to published catalog items uploaded by an administrator. The project remains a development preview. Verification notes below are dated evidence; they do not imply a complete release acceptance.
 
+## Worktree update — 4 December 2026 (Asia/Bangkok)
+
+The current uncommitted work adds daily Merit rounds across Web and Expo: each round tracks the six categories once, marks completion, permits starting another round, and records qualifying completed timer sessions (10 minutes or more). Precept, offering, book reading and talk listening flows now record their related activities; Web Journal and Expo Merit show round activity history. Shared round helpers and regression cases were added. Expo account entry now shares the app language control, shows provider-specific sign-in progress, and has layout/touch-control refinements; mobile shelf and talk player controls were also refined.
+
+Verification on 4 December: shared and mobile typechecks passed, Web production build passed, and `git diff --check` passed. Mobile lint completed with 0 errors and 3 warnings (two `require()` style warnings and one hook dependency warning in `MobileBookShelf.tsx`). `pnpm test` reported 22/23 passing; the local-admin integration test could not bind `127.0.0.1` (`EPERM`) in the sandbox. Web/Expo visual and physical-device acceptance remains outstanding, along with editorial review of the six category action wording. See [UI/UX progress](UI_UX_PROGRESS.md) for scope and review notes. Remote D1 migration status and deployment version have not been rechecked in this update.
+
 ## Physical iOS install and offline work — 2 December 2026
 
 Xcode built a signed Release of `org.dhammavijaya.mobile`. Metro packages the PDF.js runtime and worker as local `.pdfjs` assets for the WebView. Both the iPhone 11 and iPad mini 7 installed the build. At the owner's request, MEOE was removed from the iPhone to free a development-profile app slot.

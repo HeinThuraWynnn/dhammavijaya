@@ -1,12 +1,14 @@
+import GlassButton from './GlassButton';
+import LanguageToggle, { type Language } from './LanguageToggle';
 import AccountEntry from './AccountEntry';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { colors, createCatalogClient, finish, hostedApiOrigin, localDay, lotusRecord, radii, reconcile, seedKeys, spacing, todayTotalMs, touchTargets, typography } from '@repo/shared';
+import { colors, createCatalogClient, currentMeritRound, finish, hostedApiOrigin, localDay, lotusRecord, radii, recordMeritPractice, recordQualifyingTimerPractice, reconcile, seedKeys, spacing, startMeritRound, touchTargets, typography } from '@repo/shared';
 import type { PracticeSession, PracticeState, PracticeUpdate, Catalogs } from '@repo/shared';
 import { ActiveSession, CompletionCard, formatSessionMinutes } from './ActiveSession';
-import { IconAccount, IconLotus, IconTalks, IconToday } from './Icons';
+import { IconAccount, IconJournal, IconLotus, IconTalks, IconToday } from './Icons';
 import TalkPlayer from './TalkPlayer';
 import MobileBookShelf from './MobileBookShelf';
 import MeritEmblem from './MeritEmblem';
@@ -59,7 +61,7 @@ const labels = {
     stopConfirmTitle: 'တရားအားထုတ်မှုကို ရပ်မည်လား',
     stopConfirmBody: 'ယခုအထိ အားထုတ်ခဲ့သည့် အချိန်ကို မှတ်တမ်းထဲတွင် သိမ်းဆည်းထားပါမည်။',
     elapsedSoFar: 'ယခုအထိ ကြာချိန်',
-    continueMeditating: 'ဆက်လက်အားထုတ်မည်',
+    continueMeditating: 'ဆက်လုပ်မည်',
     endAndSave: 'ရပ်ပြီး သိမ်းမည်',
     completionTitle: 'တရားအားထုတ်ချိန် ပြည့်မြောက်ပါပြီ',
     savedTitle: 'တရားအားထုတ်မှုကို သိမ်းပြီးပါပြီ',
@@ -81,7 +83,7 @@ const labels = {
     stopConfirmTitle: 'End this session early?',
     stopConfirmBody: 'The time practiced so far will be saved to your local history.',
     elapsedSoFar: 'Elapsed so far',
-    continueMeditating: 'Continue meditating',
+    continueMeditating: 'Continue',
     endAndSave: 'End and save',
     completionTitle: 'Practice session complete',
     savedTitle: 'Practice session saved',
@@ -94,18 +96,18 @@ const labels = {
 };
 
 export default function App() {
+  const [language, setLanguage] = useState<Language>('my');
   return <SafeAreaProvider>
-    <AccountEntry origin={origin}>{(account, openAccount) => (
-      <PracticeApp key={account?.id ?? 'guest'} accountId={account?.id} openAccount={openAccount} />
+    <AccountEntry origin={origin} language={language} setLanguage={setLanguage}>{(account, openAccount) => (
+      <PracticeApp key={account?.id ?? 'guest'} accountId={account?.id} openAccount={openAccount} language={language} setLanguage={setLanguage} />
     )}</AccountEntry>
   </SafeAreaProvider>;
 }
 
-function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccount: () => void }) {
+function PracticeApp({ accountId, openAccount, language, setLanguage }: { accountId?: string; openAccount: () => void; language: Language; setLanguage: (language: Language) => void }) {
   const { height: windowHeight } = useWindowDimensions();
   const compact = windowHeight < 760;
-  const [language, setLanguage] = useState<'my' | 'en'>('my');
-  const [tab, setTab] = useState<'today' | 'merit' | 'talks'>('today');
+  const [tab, setTab] = useState<'today' | 'merit' | 'talks' | 'journal'>('today');
   const showMerit = tab === 'merit';
   const [activity, setActivity] = useState<Activity>('precepts');
   const [preceptCount, setPreceptCount] = useState<'5' | '8'>('5');
@@ -113,6 +115,7 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
   const [bookChapter, setBookChapter] = useState('');
   const [note, setNote] = useState('');
   const [meritSaved, setMeritSaved] = useState(false);
+  const [recordingPractice, setRecordingPractice] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>('sitting');
   const [duration, setDuration] = useState(15);
   const [practice, setPractice] = useState<PracticeState>();
@@ -137,8 +140,7 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
 
   const session = practice?.active ?? null;
   const setupClock = `${String(duration).padStart(2, '0')}:00`;
-  const distractionFree = Boolean(session) && tab === 'today';
-  const todayPracticeMs = todayTotalMs(practice?.history ?? [], todayDay);
+  const activeToday = Boolean(session) && tab === 'today';
 
   const updatePractice = useCallback(async (update: PracticeUpdate) => {
     try {
@@ -161,7 +163,11 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
       }
       return reconciled;
     });
-    if (next && recovered) setLastFinished(recovered);
+    if (next && recovered) {
+      const credited = await updatePractice(state => recordQualifyingTimerPractice(state, recovered!));
+      setLastFinished(recovered);
+      return credited ?? next;
+    }
     return next;
   }, [updatePractice]);
 
@@ -235,14 +241,19 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
       if (state.active?.id !== session.id) return state;
       const finished = finish(state, Date.now());
       if (finished !== state) stoppedSession = finished.history[0] ?? null;
-      return finished;
+      if (finished === state || !stoppedSession) return finished;
+      return recordQualifyingTimerPractice(finished, stoppedSession);
     });
     if (next && stoppedSession) setLastFinished(stoppedSession);
     setBusy(false);
   }
 
   async function handleComplete() {
-    await refresh();
+    const finished = await refresh();
+    if (finished?.history[0]) await updatePractice(state => {
+      const session = finished.history[0];
+      return recordQualifyingTimerPractice(state, session);
+    });
   }
 
   const canSaveMerit = Boolean(practice && !busy && !storageError &&
@@ -256,10 +267,14 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
     const next = await updatePractice(state => {
       const timestamp = Date.now();
       const entries = state.merit ?? [];
-      return {
+      let nextState: PracticeState = {
         ...state,
         merit: [...entries, { id: `merit-${timestamp}-${entries.length}`, day: localDay(timestamp), activity, detail, note: note.trim() }],
       };
+      const category = { precepts: 'sila', reading: 'panna', offering: 'saddha', listening: 'viriya' }[activity] as 'sila'|'panna'|'saddha'|'viriya';
+      const round = currentMeritRound(nextState, timestamp);
+      if (round.round && round.count === 6) nextState = startMeritRound(nextState, timestamp, `round-${timestamp}`);
+      return recordMeritPractice(nextState, { id: `merit-${timestamp}-${entries.length}`, category, kind: activity, detail, note: note.trim(), recordedAt: timestamp });
     });
     if (next) {
       setNote('');
@@ -272,47 +287,77 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar style="dark" />
-      <ScrollView alwaysBounceVertical={false} key={tab} style={styles.screen} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.page, compact && styles.compactPage]}>
-        {!distractionFree && <View style={styles.header}>
+      <ScrollView alwaysBounceVertical={false} key={tab} style={styles.screen} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.page, compact && styles.compactPage, activeToday && styles.timerPage]}>
+        <View style={styles.header}>
           <View style={styles.brand}>
             <Image source={require('../web/site-assets/icon-192.png')} style={styles.logo} accessible={false} />
             <View>
-              <Text style={styles.title} accessibilityRole="header">ဓမ္မဝိဇယ</Text>
+              <Text style={styles.title} accessibilityRole="header">{language === 'my' ? 'ဓမ္မဝိဇယ' : 'Dhamma Vijaya'}</Text>
 
             </View>
           </View>
-          {!distractionFree && (
-            <View style={styles.headerActions}>
-              <Pressable accessibilityRole="button" accessibilityLabel={language === 'my' ? 'အကောင့်' : 'Account'} onPress={openAccount} style={styles.headerButton}>
+          <View style={styles.headerActions}>
+              <GlassButton accessibilityRole="button" accessibilityLabel={language === 'my' ? 'အကောင့်' : 'Account'} onPress={openAccount} style={styles.headerButton}>
                 <IconAccount size={18} color={colors.accentPrimary} />
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => setLanguage(language === 'my' ? 'en' : 'my')} style={styles.headerButton}>
-                <Text style={styles.headerButtonText}>{language === 'my' ? 'English' : 'မြန်မာ'}</Text>
-              </Pressable>
-            </View>
-          )}
-        </View>}
+              </GlassButton>
+              <LanguageToggle language={language} onChange={setLanguage} />
+          </View>
+        </View>
 
-        {!distractionFree && tab !== 'today' && connection.status !== 'ONLINE' && <Text style={styles.networkHint}>{connection.status === 'OFFLINE' ? (language === 'my' ? 'အော့ဖ်လိုင်း · သိမ်းထားသော အကြောင်းအရာများကို ရနိုင်ပါသည်။' : 'Offline · saved content is available.') : connection.status === 'SERVER_UNAVAILABLE' ? (language === 'my' ? 'ဆာဗာကို ခဏတာ အသုံးမပြုနိုင်ပါ။' : 'The service is temporarily unavailable.') : connection.status === 'DEGRADED' ? (language === 'my' ? 'အင်တာနက်ချိတ်ဆက်မှု မတည်ငြိမ်ပါ။' : 'Internet access is limited.') : (language === 'my' ? 'ချိတ်ဆက်မှုကို စစ်ဆေးနေသည်။' : 'Checking connection.')}</Text>}
+        {!activeToday && tab !== 'today' && connection.status !== 'ONLINE' && <Text style={styles.networkHint}>{connection.status === 'OFFLINE' ? (language === 'my' ? 'အော့ဖ်လိုင်း · သိမ်းထားသော အကြောင်းအရာများကို ရနိုင်ပါသည်။' : 'Offline · saved content is available.') : connection.status === 'SERVER_UNAVAILABLE' ? (language === 'my' ? 'ဆာဗာကို ခဏတာ အသုံးမပြုနိုင်ပါ။' : 'The service is temporarily unavailable.') : connection.status === 'DEGRADED' ? (language === 'my' ? 'အင်တာနက်ချိတ်ဆက်မှု မတည်ငြိမ်ပါ။' : 'Internet access is limited.') : (language === 'my' ? 'ချိတ်ဆက်မှုကို စစ်ဆေးနေသည်။' : 'Checking connection.')}</Text>}
 
-        {tab === 'talks' ? <>
+        {tab === 'journal' ? <View style={styles.summaryCard}>
+          <Text accessibilityRole="header" style={styles.heading}>{t.journal}</Text>
+          <Text style={styles.cardHeading}>{language === 'my' ? 'အားထုတ်မှုမှတ်တမ်း' : 'Practice history'}</Text>
+          {(practice?.history ?? []).map(entry => <View key={entry.id} style={styles.logEntry}>
+            <Text style={styles.option}>{entry.kind === 'walking' ? t.walking : t.sitting}</Text>
+            <Text style={styles.muted}>{new Date(entry.startedAt).toLocaleString(language === 'my' ? 'my-MM' : 'en', { dateStyle: 'medium', timeStyle: 'short' })} · {formatSessionMinutes(entry.endedAt - entry.startedAt, t)}</Text>
+          </View>)}
+          {!practice?.history.length && <Text style={styles.muted}>{language === 'my' ? 'မှတ်တမ်း မရှိသေးပါ။' : 'No practice sessions yet.'}</Text>}
+          <Text style={styles.cardHeading}>{language === 'my' ? 'နေ့စဉ် ကုသိုလ်မျိုးစေ့' : 'Daily activity'}</Text>
+          <Text style={styles.muted}>{practice ? `${lotus?.flowers.length ?? 0} ${t.lotuses}` : '—'}</Text>
+          {(practice?.meritRounds ?? []).slice().reverse().map((round, index) => {
+            const entries = (practice?.meritActivities ?? []).filter(entry => entry.roundId === round.id);
+            return <View key={round.id} style={styles.logEntry}><Text style={styles.option}>{round.completedAt ? (language === 'my' ? 'ကုသိုလ်မျိုးစေ့မှတ်တမ်း' : 'Seeds of merit record') : `Round ${index + 1}`} · {round.day} · {entries.length}/6</Text>
+              {entries.map(entry => <Text key={entry.id} style={styles.muted}>{merit.names[seedKeys.indexOf(entry.category)]} · {entry.detail || entry.kind}{entry.note ? ` · ${entry.note}` : ''}</Text>)}
+            </View>;
+          })}
+        </View> : tab === 'talks' ? <>
           <Text accessibilityRole="header" style={styles.heading}>{talksLabel}</Text>
           <View style={styles.choices}>
-            <Pressable accessibilityRole="tab" accessibilityState={{ selected: talkSection === 'books' }} onPress={() => setTalkSection('books')} style={[styles.mode, talkSection === 'books' && styles.selected]}>
+            <GlassButton accessibilityRole="tab" accessibilityState={{ selected: talkSection === 'books' }} onPress={() => setTalkSection('books')} style={[styles.mode, talkSection === 'books' && styles.selected]}>
               <Text style={[styles.option, talkSection === 'books' && styles.selectedText]}>{language === 'my' ? 'ဓမ္မစာပေ' : 'Dhamma literature'}</Text>
-            </Pressable>
-            <Pressable accessibilityRole="tab" accessibilityState={{ selected: talkSection === 'talks' }} onPress={() => setTalkSection('talks')} style={[styles.mode, talkSection === 'talks' && styles.selected]}>
+            </GlassButton>
+            <GlassButton accessibilityRole="tab" accessibilityState={{ selected: talkSection === 'talks' }} onPress={() => setTalkSection('talks')} style={[styles.mode, talkSection === 'talks' && styles.selected]}>
               <Text style={[styles.option, talkSection === 'talks' && styles.selectedText]}>{language === 'my' ? 'ဓမ္မတရားတော်များ' : 'Dhamma talks'}</Text>
-            </Pressable>
+            </GlassButton>
           </View>
-          {talkSection === 'books' ? books && books !== 'unavailable' ? <MobileBookShelf books={books.items} my={language === 'my'} /> : <Text style={styles.muted}>{books ? t.catalogError : t.catalogLoading}</Text> : talks && talks !== 'unavailable' ? <>
+          {talkSection === 'books' ? books && books !== 'unavailable' ? <MobileBookShelf books={books.items} my={language === 'my'} onRecord={book => {
+            const timestamp = Date.now();
+            void updatePractice(state => {
+              const current = currentMeritRound(state, timestamp);
+              const base = current.round?.completedAt ? startMeritRound(state, timestamp, `round-${timestamp}`) : state;
+              return recordMeritPractice(base, { id: `reading-${timestamp}-${book.id}`, category: 'panna', kind: 'reading', detail: book.title || book.number, recordedAt: timestamp, startRoundIfNeeded: true });
+            });
+          }} /> : <Text style={styles.muted}>{books ? t.catalogError : t.catalogLoading}</Text> : talks && talks !== 'unavailable' ? <>
             {talks.offline && <Text style={styles.muted}>{t.offline}</Text>}
             {!talks.items.length && <Text style={styles.muted}>{language === 'my' ? 'တရားတော် မရှိသေးပါ။' : 'No talks available yet.'}</Text>}
-            {talks.items.map(talk => <Pressable key={talk.id} accessibilityRole="button"
+            {talks.items.map(talk => <GlassButton key={talk.id} accessibilityRole="button"
               style={styles.collectionRow} onPress={() => { setTalkMinimized(false); setSelectedTalk(talk); }}>
               <Text style={styles.muted}>YouTube · {talk.kind}</Text>
               <Text style={styles.cardHeading}>{talk.title}</Text>
-            </Pressable>)}
+            </GlassButton>)}
+            {talks.items.map(talk => <GlassButton key={`record-${talk.id}`} accessibilityRole="button" disabled={recordingPractice === talk.id} onPress={async () => {
+              if (recordingPractice === talk.id) return;
+              setRecordingPractice(talk.id);
+              const timestamp = Date.now();
+              await updatePractice(state => {
+                const current = currentMeritRound(state, timestamp);
+                const base = current.round?.completedAt ? startMeritRound(state, timestamp, `round-${timestamp}`) : state;
+                return recordMeritPractice(base, { id: `listen-${timestamp}-${talk.id}`, category: 'viriya', kind: 'listening', detail: talk.title, recordedAt: timestamp, startRoundIfNeeded: true });
+              });
+              setRecordingPractice(null);
+            }}><Text style={styles.muted}>{recordingPractice === talk.id ? (language === 'my' ? 'သိမ်းနေသည်…' : 'Saving…') : (language === 'my' ? `တရားနာပြီး မှတ်ရန် · ${talk.title}` : `Record listening · ${talk.title}`)}</Text></GlassButton>)}
           </> : <Text style={styles.muted}>{talks ? t.catalogError : t.catalogLoading}</Text>}
         </> : showMerit ? <>
           <Text style={styles.heading} accessibilityRole="header">{merit.menu}</Text>
@@ -333,21 +378,21 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
             <Text style={styles.cardHeading}>{merit.log}</Text>
             <View style={styles.choices}>
               {meritActivities.map(value => (
-                <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: activity === value }}
+                <GlassButton key={value} accessibilityRole="button" accessibilityState={{ selected: activity === value }}
                   onPress={() => { setActivity(value); setMeritSaved(false); }} style={[styles.mode, activity === value && styles.selected]}>
                   <Text style={[styles.option, activity === value && styles.selectedText]}>{merit[value]}</Text>
-                </Pressable>
+                </GlassButton>
               ))}
             </View>
             {activity === 'precepts' && <View style={styles.meritField}>
               <Text style={styles.cardHeading}>{merit.preceptCount}</Text>
               <View style={styles.choices}>
                 {(['5', '8'] as const).map(count => (
-                  <Pressable key={count} accessibilityRole="button" accessibilityState={{ selected: preceptCount === count }}
+                  <GlassButton key={count} accessibilityRole="button" accessibilityState={{ selected: preceptCount === count }}
                     onPress={() => { setPreceptCount(count); setMeritSaved(false); }}
                     style={[styles.mode, preceptCount === count && styles.selected]}>
                     <Text style={[styles.option, preceptCount === count && styles.selectedText]}>{count === '5' ? merit.five : merit.eight}</Text>
-                  </Pressable>
+                  </GlassButton>
                 ))}
               </View>
             </View>}
@@ -360,22 +405,22 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
               <Text style={styles.cardHeading}>{merit.offeringType}</Text>
               <View style={styles.choices}>
                 {offeringKinds.map(kind => (
-                  <Pressable key={kind} accessibilityRole="button" accessibilityState={{ selected: offeringKind === kind }}
+                  <GlassButton key={kind} accessibilityRole="button" accessibilityState={{ selected: offeringKind === kind }}
                     onPress={() => { setOfferingKind(kind); setMeritSaved(false); }}
                     style={[styles.mode, offeringKind === kind && styles.selected]}>
                     <Text style={[styles.option, offeringKind === kind && styles.selectedText]}>{merit.offerings[kind]}</Text>
-                  </Pressable>
+                  </GlassButton>
                 ))}
               </View>
             </View>}
             <TextInput accessibilityLabel={activity === 'reading' ? merit.reflection : merit.note}
               placeholder={activity === 'reading' ? merit.reflection : merit.note} placeholderTextColor={colors.inkMuted}
               multiline maxLength={3000} value={note} onChangeText={value => { setNote(value); setMeritSaved(false); }} style={styles.note} />
-            <Pressable accessibilityRole="button" onPress={() => void saveMerit()}
+            <GlassButton accessibilityRole="button" onPress={() => void saveMerit()}
               disabled={!canSaveMerit}
               style={({ pressed }) => [styles.primary, (!canSaveMerit || pressed) && styles.dimmed]}>
               <Text style={styles.primaryText}>{merit.save}</Text>
-            </Pressable>
+            </GlassButton>
             {meritSaved && <Text accessibilityLiveRegion="polite" style={styles.muted}>{merit.saved}</Text>}
             {practice?.merit?.slice().reverse().map(entry => (
               <View key={entry.id} style={styles.logEntry}>
@@ -389,16 +434,6 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
             ))}
           </View>
         </> : <>
-          {!distractionFree && (
-            <View style={styles.todayHeader}>
-              <Text style={styles.heading} accessibilityRole="header">{t.today}</Text>
-              <View style={styles.todayPill}>
-                <Text style={styles.muted}>{t.todayTotal}: </Text>
-                <Text style={styles.todayTotalValue}>{formatSessionMinutes(todayPracticeMs, t)}</Text>
-              </View>
-            </View>
-          )}
-
           {session ? (
             <ActiveSession
               key={session.id}
@@ -418,10 +453,10 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
             <View style={styles.practice}>
               <View style={styles.choices}>
                 {modes.map(value => (
-                  <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: mode === value }}
+                  <GlassButton key={value} accessibilityRole="button" accessibilityState={{ selected: mode === value }}
                     onPress={() => setMode(value)} style={[styles.mode, styles.practiceMode, mode === value && styles.selected, mode === value && styles.practiceModeSelected]}>
                     <Text style={[styles.option, mode === value && styles.selectedText]}>{t[value]}</Text>
-                  </Pressable>
+                  </GlassButton>
                 ))}
               </View>
               <View style={styles.clockFace}>
@@ -430,68 +465,49 @@ function PracticeApp({ accountId, openAccount }: { accountId?: string; openAccou
               </View>
               <View style={styles.choices}>
                 {durations.map(value => (
-                  <Pressable key={value} accessibilityRole="button" accessibilityLabel={`${value} ${t.minute}`}
+                  <GlassButton key={value} accessibilityRole="button" accessibilityLabel={`${value} ${t.minute}`}
                     accessibilityState={{ selected: duration === value }} onPress={() => setDuration(value)}
                     style={[styles.duration, duration === value && styles.selected]}>
                     <Text style={[styles.option, duration === value && styles.selectedText]}>{value} {t.minute}</Text>
-                  </Pressable>
+                  </GlassButton>
                 ))}
               </View>
-              <Pressable accessibilityRole="button" disabled={!practice || busy || storageError} onPress={() => void startSession()}
-                style={({ pressed }) => [styles.primary, styles.practiceAction, (!practice || busy || storageError || pressed) && styles.dimmed]}>
+              <GlassButton accessibilityRole="button" disabled={!practice || busy || storageError} onPress={() => void startSession()}
+                style={({ pressed }) => [styles.primary, (!practice || busy || storageError || pressed) && styles.dimmed]}>
                 <Text style={styles.primaryText}>{practice ? t.start : t.loading}</Text>
-              </Pressable>
+              </GlassButton>
             </View>
           )}
 
-          {!distractionFree && (
-            <View style={styles.summary}>
-              <View style={styles.summaryCard}>
-                <Text accessibilityRole="header" style={styles.cardHeading}>{t.journal}</Text>
-                <Text style={styles.muted}>{practice ? `${practice.history.length} ${t.sessions}` : '—'}</Text>
-                <Text style={styles.muted}>{practice ? `${lotus?.flowers.length ?? 0} ${t.lotuses}` : '—'}</Text>
-              </View>
-            </View>
-          )}
+
         </>}
         {storageError && <View style={styles.feedback}>
           <Text accessibilityRole="alert" style={styles.errorText}>{t.error}</Text>
-          <Pressable accessibilityRole="button" style={styles.headerButton} onPress={() => void refresh()}>
+          <GlassButton accessibilityRole="button" style={styles.headerButton} onPress={() => void refresh()}>
             <Text style={styles.headerButtonText}>{t.retry}</Text>
-          </Pressable>
+          </GlassButton>
         </View>}
       </ScrollView>
       {selectedTalk && <TalkPlayer talk={selectedTalk} my={language === 'my'} minimized={talkMinimized}
         onMinimize={() => setTalkMinimized(value => !value)}
         close={() => { setSelectedTalk(null); setTalkMinimized(false); }} />}
 
-      {!distractionFree && (
-        <View style={styles.bottomNav}>
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === 'today' }}
-            onPress={() => setTab('today')}
-            style={[styles.bottomTab, tab === 'today' && styles.bottomTabSelected]}
-          >
-            <IconToday size={20} color={tab === 'today' ? colors.accentPrimary : colors.inkSecondary} />
-            <Text style={[styles.bottomTabLabel, tab === 'today' && styles.selectedText]}>{t.todayTab}</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: showMerit }}
-            onPress={() => setTab('merit')}
-            style={[styles.bottomTab, showMerit && styles.bottomTabSelected]}
-          >
-            <IconLotus size={20} color={showMerit ? colors.accentPrimary : colors.inkSecondary} />
-            <Text style={[styles.bottomTabLabel, showMerit && styles.selectedText]}>{merit.menu}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === 'talks' }}
-            onPress={() => setTab('talks')} style={[styles.bottomTab, tab === 'talks' && styles.bottomTabSelected]}>
-            <IconTalks color={tab === 'talks' ? colors.accentPrimary : colors.inkSecondary} />
-            <Text style={[styles.bottomTabLabel, tab === 'talks' && styles.selectedText]}>{talksLabel}</Text>
-          </Pressable>
+        <View style={styles.bottomNav} accessibilityRole="tablist">
+          {([
+            ['today', t.todayTab, IconToday],
+            ['journal', t.journal, IconJournal],
+            ['merit', merit.menu, IconLotus],
+            ['talks', talksLabel, IconTalks],
+          ] as const).map(([key, label, Icon]) => {
+            const selected = tab === key;
+            return <Pressable key={key} accessibilityRole="tab" accessibilityLabel={label}
+              accessibilityState={{ selected }} onPress={() => setTab(key)}
+              style={[styles.bottomTab, selected && styles.bottomTabSelected]}>
+              <Icon size={20} color={selected ? colors.accentPrimary : colors.inkSecondary} />
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.bottomTabLabel, selected && styles.selectedText]}>{label}</Text>
+            </Pressable>;
+          })}
         </View>
-      )}
     </SafeAreaView>
   );
 }
@@ -508,6 +524,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing[8],
     gap: spacing[4],
   },
+  timerPage: { flexGrow: 1, paddingBottom: spacing[1] },
   compactPage: { paddingTop: spacing[2], paddingBottom: spacing[3], gap: spacing[3] },
   header: {
     flexDirection: 'row',
@@ -538,6 +555,10 @@ const styles = StyleSheet.create({
   },
   headerButtonText: { ...typography.bodySmall, color: colors.accentPrimary, fontWeight: '600' },
   todayHeader: { gap: spacing[2] },
+  meritFlowers: { width: 150, height: 142, alignSelf: 'center', position: 'relative', marginVertical: spacing[3] },
+  meritPetal: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: colors.borderControl, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgSurface, position: 'absolute' },
+  meritPetalFilled: { backgroundColor: colors.accentLotus, borderColor: colors.accentLotus },
+  meritActionList: { gap: spacing[2], marginBottom: spacing[3] },
   todayPill: {
     flexDirection: 'row',
     alignSelf: 'flex-start',
@@ -612,6 +633,7 @@ const styles = StyleSheet.create({
   },
   clockMode: { ...typography.bodySmall, color: colors.inkSecondary, textAlign: 'center' },
   primary: {
+    alignSelf: 'center',
     minHeight: touchTargets.primary,
     paddingVertical: spacing[3],
     paddingHorizontal: spacing[4],
@@ -665,27 +687,15 @@ const styles = StyleSheet.create({
   errorText: { ...typography.bodySmall, color: colors.statusDanger },
   bottomNav: {
     flexDirection: 'row',
-    gap: spacing[2],
-    paddingHorizontal: spacing[3],
-    paddingTop: spacing[2],
-    paddingBottom: spacing[2],
-    backgroundColor: colors.bgSurface,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
+    marginHorizontal: spacing[3], marginVertical: spacing[2], padding: 4,
+    borderRadius: 36, borderWidth: 1, borderColor: colors.borderSubtle,
+    backgroundColor: 'rgba(255,253,248,0.94)',
+    boxShadow: '0 3px 10px rgba(74,52,36,0.15), inset 0 1px 1px rgba(255,255,255,0.90)',
   },
   bottomTab: {
-    flex: 1,
-    minHeight: touchTargets.nav,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    paddingVertical: spacing[1],
+    flex: 1, minHeight: touchTargets.nav, borderRadius: 32,
+    alignItems: 'center', justifyContent: 'center', gap: 2,
   },
-  bottomTabSelected: {
-    borderTopWidth: 2, borderTopColor: colors.accentPrimary, borderRadius: 0,
-  },
+  bottomTabSelected: { backgroundColor: colors.bgTint },
   bottomTabLabel: { ...typography.caption, color: colors.inkSecondary, fontWeight: '600', textAlign: 'center' },
 });

@@ -46,7 +46,7 @@ export async function getDownloadedBook(bookId: string): Promise<DownloadRecord 
   const record = JSON.parse(row.value) as DownloadRecord;
   const file = new File(record.uri);
   if (!file.exists) return null;
-  if (await file.digest('sha256').catch(() => '') !== record.sha256) {
+  if (await file.digest('SHA-256').catch(() => '') !== record.sha256) {
     await removeDownloadedBook(bookId);
     return null;
   }
@@ -92,10 +92,11 @@ export async function downloadBook(bookId: string, url: string, expectedBytes?: 
   });
   try {
     const result = await task.downloadAsync();
+    if (!result) throw new Error('DOWNLOAD_EMPTY_FILE');
     const written = result.size ?? 0;
     if (!written) throw new Error('DOWNLOAD_EMPTY_FILE');
     if (expectedBytes && written !== expectedBytes) throw new Error('DOWNLOAD_SIZE_MISMATCH');
-    const hash = await result.digest('sha256');
+    const hash = await result.digest('SHA-256');
     if (expectedSha256 && hash.toLowerCase() !== expectedSha256.toLowerCase()) throw new Error('DOWNLOAD_CHECKSUM_MISMATCH');
     if (complete.exists) complete.delete();
     temporary.move(complete);

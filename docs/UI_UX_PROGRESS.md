@@ -1,8 +1,16 @@
 # Dhamma Vijaya — UI/UX Progress Handoff
 
-**Last Updated:** 2 December 2026 (`Asia/Bangkok`)
-**Current Phase:** **Native parity refinement in progress — visual acceptance pending**
-**Repository Baseline:** Commit `db15398` on `main`
+**Last Updated:** 4 December 2026 (`Asia/Bangkok`)
+**Current Phase:** **Merit round tracking and Web/Expo parity update in progress — verification pending**
+**Repository Baseline:** Commit `a5b4a7c` on `main`; current work is not yet committed
+
+### 4 December 2026 — Merit rounds and cross-platform refinement
+- Added shared daily Merit rounds with six unique categories (`sila`, `saddha`, `viriya`, `panna`, `samadhi`, `sati`), round completion timestamps, duplicate protection and Burmese numeral formatting in `packages/shared/src/meritRounds.ts` and shared models.
+- Web Today now presents the six actions and progress for the current round. A completed round can be followed by another; timer sessions of at least ten minutes record sitting/walking practice. Precept, offering, Dhamma reading and listening actions connect to the round, and Journal displays round activity history.
+- Expo mobile now surfaces round history/progress, records eligible practice and library activities, and adds a Burmese/English language control and reusable glass-style buttons. Account entry layout, sign-in feedback, talk Now Playing controls, and book shelf language/offline controls were refined.
+- Added shared Merit round regression cases in `packages/shared/test/merit-rounds.test.js`.
+- **Verification (4 Dec 2026):** `pnpm --filter @repo/shared typecheck`, `pnpm --filter @repo/mobile typecheck`, and `pnpm --filter @repo/web build` passed. Mobile lint completed with 0 errors and 3 warnings (2 existing `require()` style warnings and one hook dependency warning in `MobileBookShelf.tsx`). `git diff --check` passed. `pnpm test` ran 23 tests: 22 passed; the local-admin integration case could not bind `127.0.0.1` (`EPERM`) in this sandbox. Physical-device and visual acceptance remain pending.
+- **Review points:** Confirm one activity per category per round is the intended rule; confirm the copy/meaning of six Burmese Merit category actions with an editorial reviewer. Verify round rollover and timer recovery at runtime on Web and Expo.
 
 ---
 

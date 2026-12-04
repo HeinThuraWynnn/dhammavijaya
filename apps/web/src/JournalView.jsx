@@ -22,6 +22,16 @@ export default function JournalView({ state, language, t, onGoToday }) {
     <>
       <h1>{t.journal}</h1>
       <p className="description">{t.privacy}</p>
+      {!!state?.meritRounds?.length && <section className="journal-groups" aria-label={language === 'my' ? 'ကုသိုလ်မျိုးစေ့မှတ်တမ်း' : 'Seeds of merit records'}>
+        {state.meritRounds.slice().reverse().map((round, index) => {
+          const practices = (state.meritActivities ?? []).filter(activity => activity.roundId === round.id);
+          const labels = language === 'my' ? { sila:'သီလ', saddha:'သဒ္ဓါ', viriya:'ဝီရိယ', panna:'ပညာ', samadhi:'သမာဓိ', sati:'သတိ' } : { sila:'Ethical conduct', saddha:'Confidence', viriya:'Energy', panna:'Wisdom', samadhi:'Concentration', sati:'Mindfulness' };
+          return <details className="panel journal-day" key={round.id}>
+            <summary><strong>{round.completedAt ? (language === 'my' ? 'ကုသိုလ်မျိုးစေ့မှတ်တမ်း' : 'Seeds of merit record') : (language === 'my' ? `အကြော့ ${new Intl.NumberFormat('my-MM').format(index + 1)}` : `Round ${index + 1}`)}</strong> · {round.day} · {practices.length}/၆</summary>
+            <ul>{practices.map(item => <li key={item.id}>{labels[item.category]} · {item.kind}{item.detail ? ` · ${item.detail}` : ''}{item.note ? ` · ${item.note}` : ''}</li>)}</ul>
+          </details>;
+        })}
+      </section>}
       {!state ? (
         <StateBlock kind="loading" message={t.loading} />
       ) : groups.length === 0 ? (

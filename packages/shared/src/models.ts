@@ -63,6 +63,26 @@ export interface PracticeState {
   active: ActiveSession | null;
   history: PracticeSession[];
   merit?: MeritEntry[];
+  meritRounds?: MeritRound[];
+  meritActivities?: MeritPractice[];
+}
+
+export type MeritCategory = 'sila' | 'saddha' | 'viriya' | 'panna' | 'samadhi' | 'sati';
+export interface MeritRound {
+  id: string;
+  day: string;
+  startedAt: number;
+  completedAt?: number;
+}
+export interface MeritPractice {
+  id: string;
+  day: string;
+  category: MeritCategory;
+  kind: 'precepts' | 'offering' | 'listening' | 'reading' | 'sitting' | 'walking';
+  detail?: string;
+  note?: string;
+  roundId?: string;
+  recordedAt: number;
 }
 
 export type LotusSeed = 'sila' | 'panna' | 'saddha' | 'viriya' | 'sati' | 'samadhi';

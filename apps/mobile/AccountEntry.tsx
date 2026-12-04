@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Linking, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import GlassButton from './GlassButton';
+import LanguageToggle, { type Language } from './LanguageToggle';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { digestStringAsync, CryptoDigestAlgorithm, getRandomBytesAsync } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
-import { openAuthSessionAsync } from 'expo-web-browser';
+import { coolDownAsync, openAuthSessionAsync, warmUpAsync } from 'expo-web-browser';
 import * as Updates from 'expo-updates';
 import NetInfo from '@react-native-community/netinfo';
 import { localDay, colors, radii, spacing, touchTargets, typography } from '@repo/shared';
@@ -28,8 +30,8 @@ async function finishImport(session: StoredSession, account: Account) {
 }
 
 const welcome = {
-  my: { heading: 'တရားအားထုတ်မှု စတင်ရန်', hint: 'စိတ်အေးချမ်းစွာ အားထုတ်ကြပါစို့။', or: 'သို့မဟုတ်', guest: 'အကောင့်မလိုဘဲ ဆက်သုံးမည်', note: 'မှတ်တမ်းများကို ဤစက်ထဲတွင်သာ သိမ်းဆည်းထားပါမည်။', prefix: '', settings: 'အက်ပ် ဆက်တင်များ' },
-  en: { heading: 'Begin practice', hint: 'Take a quiet moment to begin.', or: 'or', guest: 'Guest', prefix: 'Continue as ', note: 'Practice and merit records remain stored locally on this device.', settings: 'App settings' },
+  my: { heading: 'တရားအားထုတ်မှု စတင်ရန်', hint: 'စိတ်အေးချမ်းစွာ အားထုတ်ကြပါစို့။', or: 'သို့မဟုတ်', guest: 'အကောင့်မလိုဘဲ ဆက်သုံးမည်', note: 'မှတ်တမ်းများကို ဤစက်ထဲတွင်သာ သိမ်းဆည်းထားပါမည်။', prefix: '' },
+  en: { heading: 'Begin practice', hint: 'Take a quiet moment to begin.', or: 'or', guest: 'Guest', prefix: 'Continue as ', note: 'Practice and merit records remain stored locally on this device.' },
 };
 function signupDay() { return localDay(Date.now()); }
 
@@ -50,12 +52,15 @@ async function sessionInfo(origin: string, token?: string | null, signal?: Abort
   return response.json();
 }
 
-export default function AccountEntry({ origin, children }: {
+export default function AccountEntry({ origin, children, language, setLanguage }: {
   origin: string;
+  language: Language;
+  setLanguage: (language: Language) => void;
   children: (account: Account | null, openAccount: () => void) => React.ReactNode;
 }) {
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const compact = windowHeight < 760;
+  const portraitHeight = Math.min(windowHeight * 0.34, windowWidth * 0.75 * (925 / 633), 280);
   const [splash, setSplash] = useState(true);
   const [enter, setEnter] = useState(false);
   const [account, setAccount] = useState<Account | null>(null);
@@ -63,7 +68,9 @@ export default function AccountEntry({ origin, children }: {
   const [restoring, setRestoring] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [my, setMy] = useState(true);
+  const signingIn = useRef(false);
+  const [activeProvider, setActiveProvider] = useState<Provider | null>(null);
+  const my = language === 'my';
   const label = (mm: string, en: string) => my ? mm : en;
 
   useEffect(() => {
@@ -118,13 +125,29 @@ export default function AccountEntry({ origin, children }: {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (Platform.OS !== 'android' || splash || account || enter) return;
+    const warmed = warmUpAsync().catch(() => null);
+    return () => {
+      void warmed.then(result => result?.servicePackage
+        ? coolDownAsync(result.servicePackage) : undefined).catch(() => {});
+    };
+  }, [splash, account, enter]);
+
   async function signIn(provider: Provider) {
+    if (signingIn.current) return;
+    signingIn.current = true;
+    setActiveProvider(provider);
     setBusy(true);
     setError('');
     try {
       const returnUrl = 'org.dhammavijaya.mobile://auth/' + provider;
       const enabled = provider === 'google' ? 'googleEnabled' : 'facebookEnabled';
-      if (!(await sessionInfo(origin))[enabled]) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      const availability = await sessionInfo(origin, undefined, controller.signal)
+        .finally(() => clearTimeout(timeout));
+      if (!availability[enabled]) {
         setError('unavailable');
         return;
       }
@@ -135,7 +158,9 @@ export default function AccountEntry({ origin, children }: {
       const result = await openAuthSessionAsync(url.href, returnUrl);
       if (result.type !== 'success') return;
       if (!result.url.startsWith(returnUrl + '?')) throw new Error('Unexpected login return');
-      const code = new URL(result.url).searchParams.get('code');
+      const params = new URL(result.url).searchParams;
+      if (params.get('result') === 'cancelled') return;
+      const code = params.get('code');
       if (!code) throw new Error('Login did not finish');
       const response = await fetch(url.origin + url.pathname + '/mobile/exchange', {
         method: 'POST', headers: { 'X-Login-Code': code, 'X-Login-Verifier': verifier },
@@ -155,6 +180,8 @@ export default function AccountEntry({ origin, children }: {
     } catch {
       setError('failed');
     } finally {
+      signingIn.current = false;
+      setActiveProvider(null);
       setBusy(false);
     }
   }
@@ -185,13 +212,16 @@ export default function AccountEntry({ origin, children }: {
 
   const copy = welcome[my ? 'my' : 'en'];
   return <SafeAreaView style={styles.safeScreen}>
-  <ScrollView alwaysBounceVertical={false} contentInsetAdjustmentBehavior="never" style={styles.screen} contentContainerStyle={[styles.page, compact && styles.compactPage]}>
+  <ScrollView alwaysBounceVertical={false} contentInsetAdjustmentBehavior="never" style={styles.screen} contentContainerStyle={[styles.page, compact && styles.compactPage, splash && styles.splashPage, !splash && styles.loginPage]}>
     <StatusBar style="dark" />
-    {!splash && <Pressable accessibilityRole="button" accessibilityLabel={copy.settings} style={styles.settings} onPress={() => void Linking.openSettings().catch(() => setError('settings'))}><Text style={styles.gear}>⚙</Text></Pressable>}
+    {!splash && <View style={styles.languageControl}>
+      <LanguageToggle language={language} onChange={setLanguage} />
+    </View>}
     <View style={[splash ? styles.splashBrand : styles.brand, compact && styles.compactBrand]}>
     <Image source={require('../web/site-assets/icon-192.png')} style={[styles.logo, compact && styles.compactLogo]} accessible={false} />
     {splash && <View style={styles.portraitFrame}>
-      <Image source={require('../web/site-assets/sayadaw-u-pandita.jpg')} style={[styles.portrait, compact && styles.compactPortrait]}
+      <Image source={require('../web/site-assets/sayadaw-u-pandita.jpg')} style={[styles.portrait, { height: portraitHeight }]}
+        resizeMode="contain"
         accessibilityLabel="Sayadaw U Pandita" />
     </View>}
     <Text accessibilityRole="header" style={[styles.title, compact && styles.compactTitle]}>ဓမ္မဝိဇယ</Text>
@@ -202,45 +232,46 @@ export default function AccountEntry({ origin, children }: {
     </>}
     </View>
     {!splash && verificationUnavailable && <Text style={styles.note}>{label('အင်တာနက်မရသဖြင့် အကောင့်ကို ယာယီအတည်မပြုနိုင်ပါ။ ဤစက်ရှိ မှတ်တမ်းများကို ဆက်ကြည့်နိုင်ပါသည်။', 'Session verification is unavailable. You can continue with this device’s local records; protected server features remain unavailable.')}</Text>}
-    {splash ? <View style={[styles.dedicationCopy, compact && styles.compactSection]}>
-      <Text style={styles.descriptionEn}>In grateful remembrance of Sayadaw U Pandita,{'\n'}we offer Dhamma Vijaya as a gift of Dhamma.</Text>
+    {splash ? <View style={[styles.dedicationCopy, compact && styles.compactSection, styles.dedicationFooter]}>
       <Text style={styles.description}>ကျေးဇူးတော်ရှင် ပဏ္ဍိတာရာမ ဆရာတော်ဘုရားကြီး၏{'\n'}ဂုဏ်ကျေးဇူးတော်များကို အောက်မေ့လျက်{'\n'}ဓမ္မဒါန ဓမ္မဝိဇယ အက်ပလီကေးရှင်း</Text>
-    </View> : <View style={[styles.actions, compact && styles.compactSection]}>
+      <Text style={styles.descriptionEn}>In grateful remembrance of Sayadaw U Pandita,{'\n'}we offer Dhamma Vijaya as a gift of Dhamma.</Text>
+    </View> : <View style={[styles.actions, compact && styles.compactSection, styles.bottomActions]}>
       {account ? (
-        <>
-          <Pressable accessibilityRole="button" disabled={busy || restoring} style={styles.primary} onPress={() => setEnter(true)}>
+        <View style={styles.accountRow}>
+          <GlassButton accessibilityRole="button" disabled={busy || restoring} style={[styles.primary, styles.accountButton]} onPress={() => setEnter(true)}>
             <Text style={styles.primaryLabel}>{(busy || restoring) ? label('ခဏစောင့်ပါ…', 'Please wait…') : label('ဆက်သုံးမည်', 'Continue')}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" disabled={busy || restoring} style={styles.outlined} onPress={() => void signOut()}>
+          </GlassButton>
+          <GlassButton accessibilityRole="button" disabled={busy || restoring} style={[styles.outlined, styles.accountButton]} onPress={() => void signOut()}>
             <Text style={styles.outlinedLabel}>{label('အကောင့်မှ ထွက်မည်', 'Sign out')}</Text>
-          </Pressable>
-        </>
+          </GlassButton>
+        </View>
       ) : (
         <>
           <View style={styles.row}>
             {providers.map(provider => {
               const name = provider === 'google' ? 'Google' : 'Facebook';
-              return <Pressable key={provider} accessibilityRole="button" accessibilityLabel={my ? name + ' ဖြင့် ဝင်မည်' : 'Continue with ' + name}
-                accessibilityState={{ disabled: busy || restoring, busy }} disabled={busy || restoring}
+              return <GlassButton key={provider} accessibilityRole="button" accessibilityLabel={my ? name + ' ဖြင့် ဝင်မည်' : 'Continue with ' + name}
+                accessibilityState={{ disabled: busy || restoring, busy: activeProvider === provider }} disabled={busy || restoring}
                 style={[styles.social, (busy || restoring) && styles.disabled]} onPress={() => void signIn(provider)}>
-                <ProviderMark google={provider === 'google'} /><Text style={styles.providerText}>{name}</Text>
-              </Pressable>;
+                <View style={styles.providerIcon}>{activeProvider === provider
+                  ? <ActivityIndicator size="small" color={colors.accentPrimary} />
+                  : <ProviderMark google={provider === 'google'} />}</View><Text style={styles.providerText}>{name}</Text>
+              </GlassButton>;
             })}
           </View>
           <View style={styles.row}><View style={styles.line}/><Text style={styles.note}>{copy.or}</Text><View style={styles.line}/></View>
-          <Pressable accessibilityRole="button" disabled={busy || restoring} style={styles.primary} onPress={() => setEnter(true)}>
+          <GlassButton accessibilityRole="button" disabled={busy || restoring} style={[styles.primary, styles.guestButton]} onPress={() => setEnter(true)}>
             <Text style={styles.primaryLabel}>{copy.prefix}<Text style={!my && styles.underline}>{copy.guest}</Text></Text>
-          </Pressable>
-          <Text style={styles.note}>{copy.note}</Text>
+          </GlassButton>
         </>
       )}
-      {error !== '' && <Text accessibilityRole="alert" style={styles.errorText}>{error === 'settings' ? label('ဆက်တင်များ ဖွင့်မရပါ။', 'Unable to open settings.') : error === 'unavailable'
+      {error !== '' && <Text accessibilityRole="alert" style={styles.errorText}>{error === 'unavailable'
         ? label('ဤဝန်ဆောင်မှုဖြင့် ဝင်ရောက်မှုကို ဖွင့်မထားသေးပါ။', 'This login method is unavailable.')
         : error === 'signout' ? label('အကောင့်မှ ထွက်၍ မရပါ။ ပြန်စမ်းပါ။', 'Unable to sign out. Try again.')
           : label('အကောင့်ဝင်၍ မရပါ။ ပြန်စမ်းပါ။', 'Sign-in failed. Try again.')}</Text>}
-      <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => setMy(!my)}>
-        <Text style={styles.secondaryLabel}>{my ? 'English' : 'မြန်မာ'}</Text>
-      </Pressable>
+    </View>}
+    {!splash && !account && <View style={styles.guestFooter}>
+      <Text style={styles.note}>{copy.note}</Text>
     </View>}
   </ScrollView>
   </SafeAreaView>;
@@ -257,10 +288,15 @@ const styles = StyleSheet.create({
     gap: spacing[3],
   },
   compactPage: { justifyContent: 'space-between', gap: spacing[2], paddingHorizontal: spacing[4] },
+  loginPage: { justifyContent: 'flex-start', paddingTop: spacing[4], paddingBottom: spacing[4] },
+  accountRow: { flexDirection: 'row', gap: spacing[3] },
+  accountButton: { flex: 1, minWidth: 0 },
+  bottomActions: { marginTop: 'auto', paddingTop: spacing[4] },
+  guestFooter: { paddingTop: spacing[6], width: '100%', maxWidth: 360 },
   logo: { width: 96, height: 96 },
-  settings: { alignSelf: 'flex-end', minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' },
-  gear: { fontSize: 22, color: colors.inkSecondary },
   brand: { alignItems: 'center', justifyContent: 'center', paddingVertical: 18, gap: 4 },
+  languageControl: { alignSelf: 'flex-end' },
+  splashPage: { justifyContent: 'flex-start', paddingTop: spacing[5], paddingBottom: spacing[4] },
   splashBrand: { alignItems: 'center', gap: 8 },
   compactBrand: { paddingVertical: spacing[1], gap: 2 },
   compactLogo: { width: 72, height: 72 },
@@ -270,26 +306,29 @@ const styles = StyleSheet.create({
   line: { flex: 1, height: 1, backgroundColor: colors.borderSubtle },
   social: { flex: 1, minHeight: 54, padding: 6, borderRadius: 16, borderWidth: 1, borderColor: colors.borderControl, backgroundColor: colors.bgSurface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   disabled: { opacity: 0.65 },
+  providerIcon: { width: 24, alignItems: 'center', justifyContent: 'center' },
   providerText: { flexShrink: 1, ...typography.bodySmall, fontWeight: '600', color: colors.inkPrimary },
   underline: { textDecorationLine: 'underline' },
   portraitFrame: {
+    marginTop: spacing[3],
     padding: spacing[2],
     backgroundColor: colors.bgSurface,
     borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
   },
-  portrait: { width: 120, height: 176, borderRadius: radii.lg },
-  compactPortrait: { width: 86, height: 126 },
-  dedicationCopy: { gap: spacing[2], marginTop: spacing[1], maxWidth: 340 },
+  portrait: { aspectRatio: 633 / 925, borderRadius: radii.lg },
+  dedicationCopy: { gap: spacing[2], maxWidth: 340 },
+  dedicationFooter: { marginTop: 'auto', paddingTop: spacing[4] },
   compactSection: { marginTop: spacing[1], gap: spacing[2] },
   title: { fontSize: 26, lineHeight: 52, color: colors.inkPrimary, fontWeight: '700', textAlign: 'center' },
   subtitle: { fontSize: 16, lineHeight: 32, color: colors.inkSecondary },
-  descriptionEn: { ...typography.caption, color: colors.inkSecondary, textAlign: 'center' },
-  description: { ...typography.bodySmall, color: colors.inkSecondary, textAlign: 'center' },
+  descriptionEn: { ...typography.caption, fontSize: 12, lineHeight: 20, color: colors.inkSecondary, textAlign: 'center' },
+  description: { ...typography.bodySmall, fontSize: 13, lineHeight: 24, color: colors.inkSecondary, textAlign: 'center' },
   heading: { ...typography.h2, fontWeight: '700', color: colors.inkPrimary, textAlign: 'center' },
   actions: { gap: spacing[3], width: '100%', maxWidth: 360, marginTop: spacing[5] },
   note: { ...typography.caption, color: colors.inkMuted, textAlign: 'center' },
+  guestButton: { alignSelf: 'center', paddingHorizontal: spacing[5] },
   primary: {
     minHeight: touchTargets.primary,
     paddingVertical: spacing[3],
@@ -310,7 +349,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   outlinedLabel: { ...typography.bodySmall, fontWeight: '600', color: colors.inkPrimary, textAlign: 'center' },
-  secondary: { minHeight: 48, padding: spacing[2], justifyContent: 'center' },
-  secondaryLabel: { ...typography.bodySmall, fontWeight: '600', color: colors.accentPrimary, textAlign: 'center' },
   errorText: { ...typography.bodySmall, color: colors.statusDanger, textAlign: 'center' },
 });

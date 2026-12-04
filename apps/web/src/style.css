@@ -571,6 +571,36 @@ form { display: grid; gap: var(--space-4); }
 .today-overview-label { color: var(--ink-secondary); font-size: 0.9rem; }
 .today-overview strong { color: var(--accent-primary); font-variant-numeric: tabular-nums; }
 
+.home-merit { padding: clamp(1rem, 3vw, 2rem); }
+.merit-round-head { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; }
+.merit-round-head h2 { margin:.15rem 0 0; font-size:clamp(1.25rem, 3vw, 1.8rem); }
+.eyebrow { margin:0; color:var(--ink-secondary); font-size:.95rem; }
+.merit-progress { position:relative; width:10rem; height:9.5rem; margin:1rem auto 1.25rem; }
+.merit-progress span { position:absolute; display:grid; place-items:center; width:3.65rem; height:3.65rem; border:1px solid var(--border-control); border-radius:50%; color:var(--ink-muted); font-size:1.2rem; }
+.merit-progress span:nth-child(1) { left:3.18rem; top:0; }
+.merit-progress span:nth-child(2) { left:5.65rem; top:1.45rem; }
+.merit-progress span:nth-child(3) { left:5.65rem; top:4.35rem; }
+.merit-progress span:nth-child(4) { left:3.18rem; top:5.8rem; }
+.merit-progress span:nth-child(5) { left:.7rem; top:4.35rem; }
+.merit-progress span:nth-child(6) { left:.7rem; top:1.45rem; }
+.merit-progress .filled { background:var(--accent-lotus); color:white; border-color:var(--accent-lotus); }
+.merit-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }
+.merit-action { display:grid; grid-template-columns:1fr auto; text-align:start; align-items:center; min-height:4.25rem; padding:.65rem .8rem; border:1px solid var(--border-subtle); border-radius:var(--radius-md); background:var(--bg-surface); }
+.merit-action:hover { border-color:var(--accent-warm); background:var(--bg-tint); }
+.merit-quality { font-weight:700; }
+.merit-action-label { color:var(--ink-secondary); font-size:.88rem; grid-column:1; }
+.merit-mark { grid-column:2; grid-row:1 / span 2; color:var(--accent-warm); font-size:1.3rem; }
+.merit-action.done { background:var(--bg-lotus-tint); border-color:var(--accent-lotus); }
+.merit-action.done .merit-mark { color:var(--accent-lotus-strong); }
+.merit-action.remaining-next { border-width:2px; border-color:var(--accent-warm); background:var(--bg-tint); }
+.home-quick-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:.5rem; margin-top:1rem; }
+.home-quick-actions button { min-height:2.75rem; border:0; border-bottom:1px solid var(--border-control); background:transparent; }
+.round-complete { text-align:center; padding:.5rem 0 1rem; }
+.round-complete .primary { min-height:2.9rem; padding:.5rem 1rem; }
+.timer-setup { margin-top:1rem; }
+@media (min-width: 768px) { .merit-actions { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width: 30rem) { .merit-round-head { display:block; } .merit-round-head .today-overview { margin-top:.35rem; } .merit-actions { grid-template-columns:1fr; } }
+
 .duration-presets {
   display: flex;
   flex-wrap: wrap;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { localDay, lotusRecord, seedKeys } from '@repo/shared';
+import { localDay, lotusRecord, seedKeys, meritActions, recordMeritPractice } from '@repo/shared';
 import { drawCard } from './lotusCard.js';
 
 const appAsset = (path) => `${import.meta.env.BASE_URL}${path}`;
@@ -9,11 +9,11 @@ const names = {
   en: ['Sīla', 'Paññā', 'Saddhā', 'Vīriya', 'Sati', 'Samādhi'],
 };
 
-export default function Lotus({ state, save, language }) {
+export default function Lotus({ state, save, language, initialActivity = 'precepts' }) {
   const my = language === 'my';
   const label = (mm, en) => my ? mm : en;
-  const [activity, setActivity] = useState('precepts');
-  const [includeStreak, setIncludeStreak] = useState(false);
+  const [activity, setActivity] = useState(initialActivity);
+  const includeStreak = false;
   const [preview, setPreview] = useState(null);
   const card = useRef(null);
   useEffect(() => {
@@ -39,7 +39,11 @@ export default function Lotus({ state, save, language }) {
     setBusy(true);
     const entry = { id: crypto.randomUUID(), day: localDay(Date.now()), activity,
       detail: String(fields.get('detail') ?? '').trim(), note };
-    const next = await save(entry);
+    const category = { precepts: 'sila', offering: 'saddha', reading: 'panna', listening: 'viriya' }[activity];
+    const next = await save(entry, category ? current => recordMeritPractice(current, {
+      id: entry.id, day: entry.day, recordedAt: Date.now(), category, kind: activity,
+      detail: entry.detail, note: entry.note, startRoundIfNeeded: true,
+    }) : undefined);
     if (next) {
       form.reset();
       setMessage(label('မှတ်တမ်း သိမ်းပြီးပါပြီ။', 'Entry saved.'));
@@ -85,7 +89,6 @@ export default function Lotus({ state, save, language }) {
         </button> : <span>{label('စုထားသော မျိုးစေ့', 'Seeds collected')} · {illuminated.length}/6</span>}
       </div>
     </div>
-    <p>{label('ဆက်တိုက်ရက်', 'Current streak')} · {data.streak}　{label('အရှည်ဆုံး', 'Longest')} · {data.best}</p>
     <form onSubmit={submit}>
       <label>{label('လုပ်ဆောင်ချက်', 'Activity')} <select value={activity} onChange={e => { setActivity(e.target.value); setMessage(''); }}>
         {Object.entries(choices).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
@@ -101,7 +104,6 @@ export default function Lotus({ state, save, language }) {
       <button disabled={busy} className="primary">{label('မှတ်တမ်းသိမ်းမယ်', 'Save entry')}</button>
     </form>
     <p role="status">{message}</p>
-    {data.flowers.length > 0 && <label><input type="checkbox" checked={includeStreak} onChange={e => setIncludeStreak(e.target.checked)} /> {label('မျှဝေရာတွင် ဆက်တိုက်ရက် ထည့်မယ်', 'Include streak when sharing')}</label>}
     {data.flowers.slice().reverse().map(f => <details key={f.day}><summary>🪷 {flowerName(f)} · {f.day}</summary>
       <ul>{seedKeys.map((key,i) => <li key={key}>{names[language][i]} · {f.origins[key]}</li>)}</ul>
       <button onClick={() => setPreview(f)}>{label('ကြာပန်းကို မျှဝေမယ်', 'Share lotus')}</button>

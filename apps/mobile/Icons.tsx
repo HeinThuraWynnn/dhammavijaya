@@ -56,3 +56,7 @@ export function IconAccount(props: IconProps) {
 export function IconTalks(props: IconProps) {
   return <SvgIcon {...props}><Circle cx={12} cy={12} r={9} /><Path d="m10 8 6 4-6 4Z" /></SvgIcon>;
 }
+
+export function IconJournal(props: IconProps) {
+  return <SvgIcon {...props}><Path d="M6 3h12v18H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M5 17h13M9 7h5M9 10h4" /></SvgIcon>;
+}

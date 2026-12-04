@@ -9,7 +9,7 @@ import { ActiveMeditation, PracticeCompletion } from './PracticeSession.jsx';
 import { IconDhamma, IconJournal, IconLotus, IconToday } from './Icons.jsx';
 import { OfflineBanner, SegmentedControl } from './ui.jsx';
 import { copy } from './copy.js';
-import { finish, localDay, reconcile, todayTotalMs } from '@repo/shared';
+import { burmeseNumber, currentMeritRound, finish, localDay, meritActions, meritCategories, recordMeritPractice, recordQualifyingTimerPractice, startMeritRound, reconcile, todayTotalMs } from '@repo/shared';
 import { updatePractice } from './storage.js';
 import './style.css';
 
@@ -47,6 +47,8 @@ function App() {
   const [talk, setTalk] = useState(null);
   const [accountOpen,setAccountOpen] = useState(() => new URLSearchParams(location.search).has('login'));
   const [view, setView] = useState('today');
+  const [meritActivity, setMeritActivity] = useState('precepts');
+  const [librarySection, setLibrarySection] = useState('books');
   const [kind, setKind] = useState('sitting');
   const [duration, setDuration] = useState(15);
   const [bell, setBell] = useState(true);
@@ -73,7 +75,9 @@ function App() {
       return next;
     });
     try {
-      const next = await updatePractice(operation);
+      const saved = await updatePractice(operation);
+      const next = recoveredSession ? recordQualifyingTimerPractice(saved, recoveredSession) : saved;
+      if (next !== saved) await updatePractice(() => next);
       setState(next);
       setTodayDay(localDay(Date.now()));
       setError(false);
@@ -114,7 +118,8 @@ function App() {
       if (current.active?.id !== active.id || timestamp < current.active.deadline) return current;
       const reconciled = reconcile(current, timestamp);
       if (reconciled !== current && !reconciled.active) finishedSession = reconciled.history[0] ?? null;
-      return reconciled;
+      if (!finishedSession || timestamp < active.deadline) return reconciled;
+      return recordQualifyingTimerPractice(reconciled, finishedSession);
     });
     if (!next || !finishedSession) return;
     setLastFinished(finishedSession);
@@ -169,13 +174,31 @@ function App() {
     setBusy(false);
   }
 
-  const saveMerit = async (entry) => {
-    const next = await sync((current) => ({ ...current, merit: [...(current.merit ?? []), entry] }));
+  const saveMerit = async (entry, roundUpdate) => {
+    const next = await sync((current) => {
+      const legacyDuplicate = (current.merit ?? []).some(saved => saved.id === entry.id);
+      if (legacyDuplicate) return current;
+      const updated = roundUpdate ? roundUpdate(current) : current;
+      return { ...updated, merit: [...(current.merit ?? []), entry] };
+    });
     if (next) channel.current?.postMessage('changed');
     return next;
   };
 
+  async function beginNextRound() {
+    const next = await sync(current => startMeritRound(current, Date.now(), crypto.randomUUID()));
+    if (next) channel.current?.postMessage('changed');
+  }
+
   const todayMs = todayTotalMs(state?.history ?? [], todayDay);
+  const round = state && currentMeritRound(state, Date.now());
+  const roundLabels = language === 'my'
+    ? { sila:'သီလ', saddha:'သဒ္ဓါ', viriya:'ဝီရိယ', panna:'ပညာ', samadhi:'သမာဓိ', sati:'သတိ' }
+    : { sila:'Ethical conduct', saddha:'Confidence', viriya:'Energy', panna:'Wisdom', samadhi:'Concentration', sati:'Mindfulness' };
+  const myOrdinals = ['ပထမ','ဒုတိယ','တတိယ','စတုတ္ထ','ပဉ္စမ','ဆဋ္ဌမ'];
+  const roundHeading = round?.rounds.length > 1
+    ? language === 'my' ? `${burmeseNumber(round.rounds.length - 1)} ကြော့ပြည့် · ${myOrdinals[Math.min(round.rounds.length - 1, 5)]}အကြော့ ${burmeseNumber(round.count)}/၆` : `${round.rounds.length - 1} rounds complete · Round ${round.rounds.length} ${round.count}/6`
+    : language === 'my' ? `${myOrdinals[0]}အကြော့ · ${burmeseNumber(round?.count ?? 0)}/၆` : `Round 1 · ${round?.count ?? 0}/6`;
   const locale = language === 'my' ? 'my-MM' : 'en';
   const number = new Intl.NumberFormat(locale);
   const setupTime = `${String(duration).padStart(2, '0')}:00`;
@@ -251,19 +274,6 @@ function App() {
         {error && <div className="error"><p role="alert">{t.error}</p><button type="button" onClick={() => void sync()}>{t.retry}</button></div>}
         {view === 'today' ? (
           <>
-            {!distractionFree && (
-              <div className="today-header">
-                <div>
-                  <h1>{t.subtitle}</h1>
-
-                </div>
-                <div className="today-overview">
-                  <span className="today-overview-label">{t.todayTotal}</span>
-                  <strong>{number.format(Math.floor(todayMs / 60_000))} {t.minutes}</strong>
-                </div>
-              </div>
-            )}
-
             {active ? (
               <ActiveMeditation
                 key={active.id}
@@ -282,7 +292,33 @@ function App() {
                 onReturn={() => { setLastFinished(null); setView('today'); }}
               />
             ) : (
-              <section className="panel" aria-label={t.subtitle}>
+              <section className="panel home-merit" aria-label={language === 'my' ? 'ယနေ့ ကုသိုလ်မျိုးစေ့' : "Today's seeds of merit"}>
+                <div className="merit-round-head">
+                  <div><p className="eyebrow">{language === 'my' ? 'ယနေ့ ကုသိုလ်မျိုးစေ့' : "Today’s seeds of merit"}</p>
+                    <h2>{roundHeading}</h2></div>
+                  <div className="today-overview"><span className="today-overview-label">{t.todayTotal}</span><strong>{number.format(Math.floor(todayMs / 60_000))} {t.minutes}</strong></div>
+                </div>
+                <div className="merit-progress" role="img" aria-label={`${round?.count ?? 0} of 6 practices recorded`}>
+                  {meritCategories.map(category => <span key={category} className={round?.filled.has(category) ? 'filled' : ''} aria-hidden="true">{round?.filled.has(category) ? '✓' : '·'}</span>)}
+                </div>
+                {(round?.count ?? 0) === 6 ? <div className="round-complete" role="status">
+                  <p>{language === 'my' ? 'ယနေ့ ကုသိုလ်မျိုးစေ့မှတ်တမ်း သိမ်းပြီးပါပြီ။' : 'Today’s merit record is saved.'}</p>
+                  <button type="button" className="primary" onClick={beginNextRound}>{language === 'my' ? 'နောက်တစ်ကြော့ စတင်ရန်' : 'Begin another round'}</button>
+                </div> : <div className="merit-actions">
+                  {[...meritCategories].sort((a, b) => Number(round?.filled.has(a)) - Number(round?.filled.has(b))).map(category => <button key={category} type="button" className={(round?.filled.has(category) ? 'merit-action done' : 'merit-action') + ((round?.count === 5 && !round.filled.has(category)) ? ' remaining-next' : '')} onClick={() => {
+                    if (category === 'samadhi' || category === 'sati') { setKind(category === 'samadhi' ? 'sitting' : 'walking'); return; }
+                    if (category === 'panna' || category === 'viriya') { setLibrarySection(category === 'panna' ? 'books' : 'talks'); setView('dhamma'); return; }
+                    setView('lotus');
+                    if (category === 'sila') setMeritActivity('precepts');
+                    if (category === 'saddha') setMeritActivity('offering');
+                  }}>
+                    <span className="merit-quality">{roundLabels[category]}</span><span className="merit-action-label">{meritActions[category].label}</span><span className="merit-mark" aria-hidden="true">{round?.filled.has(category) ? '✓' : '›'}</span>
+                  </button>)}
+                </div>}
+                <div className="home-quick-actions"><button type="button" onClick={() => setView('today')}>{language === 'my' ? 'တရားထိုင်ချိန်' : 'Timer'}</button><button type="button" onClick={() => setView('dhamma')}>{language === 'my' ? 'စာအုပ်နှင့် တရားတော်' : 'Library'}</button><button type="button" onClick={() => setView('journal')}>{t.journal}</button></div>
+              </section>
+            )}
+            <section className="panel timer-setup" aria-label={t.subtitle}>
                 <form onSubmit={start}>
                   <SegmentedControl
                     legend={t.subtitle}
@@ -326,12 +362,18 @@ function App() {
 
                 </form>
               </section>
-            )}
           </>
         ) : view === 'lotus' ? (
-          state && <Lotus state={state} language={language} save={saveMerit} />
+          state && <Lotus state={state} language={language} save={saveMerit} initialActivity={meritActivity} />
         ) : view === 'dhamma' ? (
-          <DhammaSearch onPreview={setTalk} t={t} my={language === 'my'} saveReading={saveMerit} />
+          <DhammaSearch key={librarySection} initialSection={librarySection} onPreview={setTalk} t={t} my={language === 'my'} saveReading={saveMerit} onRecordListening={async row => {
+            const now = Date.now();
+            await sync(current => {
+              const currentRound = currentMeritRound(current, now);
+              const base = currentRound.round && currentRound.count === 6 ? startMeritRound(current, now, `round-${crypto.randomUUID()}`) : current;
+              return recordMeritPractice(base, { id: crypto.randomUUID(), category: 'viriya', kind: 'listening', detail: row.title, recordedAt: now, startRoundIfNeeded: true });
+            });
+          }} />
         ) : (
           <JournalView state={state} language={language} t={t} onGoToday={() => setView('today')} />
         )}

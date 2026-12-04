@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { pdfCanvasSize } from './pdfViewport.js';
-import { localDay } from '@repo/shared';
+import { currentMeritRound, localDay, recordMeritPractice, startMeritRound } from '@repo/shared';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -85,8 +85,14 @@ export default function PdfReader({ book, my, close, saveReading }) {
     const note = String(fields.get('note')).trim();
     if (!chapter || !note || saving) return;
     setSaving(true);
-    const result = await saveReading({ id: crypto.randomUUID(), day: localDay(Date.now()), activity: 'reading',
-      detail: book.title + ' · ' + chapter, note });
+    const timestamp = Date.now();
+    const result = await saveReading({ id: crypto.randomUUID(), day: localDay(timestamp), activity: 'reading',
+      detail: book.title + ' · ' + chapter, note }, current => {
+        const currentRound = currentMeritRound(current, timestamp);
+        let next = current;
+        if (currentRound.round && currentRound.count === 6) next = startMeritRound(current, timestamp, `round-${crypto.randomUUID()}`);
+        return recordMeritPractice(next, { id: crypto.randomUUID(), category: 'panna', kind: 'reading', detail: book.title + ' · ' + chapter, note, recordedAt: timestamp, startRoundIfNeeded: true });
+      });
     setSaving(false);
     if (result) { form.reset(); setSaved(true); }
   }

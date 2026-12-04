@@ -7,3 +7,4 @@ export * from './catalog.ts';
 export * from './tokens.ts';
 export * from './journal.ts';
 export * from './guest.ts';
+export * from './meritRounds.ts';
