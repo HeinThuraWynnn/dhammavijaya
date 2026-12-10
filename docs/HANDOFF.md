@@ -2,6 +2,14 @@
 
 Snapshot taken on 2 December 2026 (Asia/Bangkok), after deployment of the public landing page and Web preview route. The Worker root serves the landing page; `/preview/` serves the Web app. User-facing Web PDF reading is restricted to published catalog items uploaded by an administrator. The project remains a development preview. Verification notes below are dated evidence; they do not imply a complete release acceptance.
 
+## Worktree update — 11 December 2026 (Asia/Bangkok)
+
+The Expo mobile feature pass now includes a centered Merit home action, a calendar-based Journal with practice/Merit/lotus views and day/week/month/year filters, expandable notes, Burmese number/date formatting, and per-day lotus counts. Startup reconciliation repairs historical six-seed rounds, including a completed 11 December round that was previously saved without round associations. New Merit entries start a round automatically.
+
+Meditation setup uses an enlarged clock, lower primary action, and aligned duration presets through 2 hours. Precept and offering forms open as bottom sheets. An optional `တရားဆွေးနွေးရန်` note can be added when ending a session; it appears on the saved-session card and expands in Practice Journal history. Talk rows/player notes, book/PDF controls, skeleton loading and offline-download progress were also refined.
+
+Verification on 11 December: shared Merit-round regressions passed 6/6, mobile typecheck and lint passed, and fresh iOS Release and Android debug builds installed and launched on Thomaz’s iPhone and the Medium Phone emulator. Android visual smoke checks inspected the Merit bottom sheet and timer presets. These checks cover the implemented Expo slice; they do not close the broader Web/PWA viewport, accessibility or editorial review matrix. The feature work is being committed on `feat/mobile-ux-improvements`.
+
 ## Worktree update — 4 December 2026 (Asia/Bangkok)
 
 The current uncommitted work adds daily Merit rounds across Web and Expo: each round tracks the six categories once, marks completion, permits starting another round, and records qualifying completed timer sessions (10 minutes or more). Precept, offering, book reading and talk listening flows now record their related activities; Web Journal and Expo Merit show round activity history. Shared round helpers and regression cases were added. Expo account entry now shares the app language control, shows provider-specific sign-in progress, and has layout/touch-control refinements; mobile shelf and talk player controls were also refined.

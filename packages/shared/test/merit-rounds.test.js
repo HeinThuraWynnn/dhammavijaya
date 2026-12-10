@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { currentMeritRound, recordMeritPractice, recordQualifyingTimerPractice, startMeritRound } from '../src/meritRounds.ts';
+import { currentMeritRound, recordMeritPractice, recordQualifyingTimerPractice, reconcileMeritRounds, startMeritRound } from '../src/meritRounds.ts';
 
 const now = new Date(2026, 11, 3, 10).getTime();
 const fullRound = () => {
@@ -49,4 +49,46 @@ test('only completed qualifying timer sessions fill their mapped category once',
   const earned = recordQualifyingTimerPractice(base, session);
   assert.deepEqual([...currentMeritRound(earned, now).filled], ['sati']);
   assert.equal(recordQualifyingTimerPractice(earned, session), earned);
+});
+
+test('backfills a full legacy merit day into a completed lotus round', () => {
+  const day = '2026-12-11';
+  const base = {
+    active: null,
+    merit: [
+      { id: 'sila', day, activity: 'precepts' },
+      { id: 'saddha', day, activity: 'offering' },
+      { id: 'viriya', day, activity: 'listening' },
+      { id: 'panna', day, activity: 'reading' },
+    ],
+    history: [
+      { id: 'sitting', kind: 'sitting', localDay: day, startedAt: now, endedAt: now + 600_000, completed: true },
+      { id: 'walking', kind: 'walking', localDay: day, startedAt: now + 700_000, endedAt: now + 1_300_000, completed: true },
+    ],
+  };
+  const repaired = reconcileMeritRounds(base);
+  const round = currentMeritRound(repaired, new Date(2026, 11, 11, 13).getTime());
+  assert.equal(round.count, 6);
+  assert.ok(round.round?.completedAt);
+  assert.equal(repaired.meritRounds.filter(item => item.completedAt && item.day === day).length, 1);
+  assert.equal(reconcileMeritRounds(repaired), repaired);
+});
+
+test('a first merit activity starts its seed round when requested', () => {
+  const recorded = recordMeritPractice({ active: null, history: [], merit: [] }, {
+    id: 'first', category: 'sila', kind: 'precepts', recordedAt: now, startRoundIfNeeded: true,
+  });
+  assert.equal(currentMeritRound(recorded, now).count, 1);
+});
+
+test('a repeated seed saved before the round completes is not counted in the next round', () => {
+  const categories = ['sila', 'saddha', 'viriya', 'panna', 'samadhi', 'sati'];
+  const activities = categories.map((category, i) => ({
+    id: `seed-${i}`, day: '2026-12-3', recordedAt: now + i * 10, category,
+    kind: category === 'sila' ? 'precepts' : 'reading',
+  }));
+  activities.splice(1, 0, { ...activities[0], id: 'duplicate-sila', recordedAt: now + 15 });
+  const repaired = reconcileMeritRounds({ active: null, history: [], merit: [], meritActivities: activities });
+  assert.equal(repaired.meritRounds.filter(round => round.completedAt).length, 1);
+  assert.equal(repaired.meritActivities.find(item => item.id === 'duplicate-sila')?.roundId, undefined);
 });

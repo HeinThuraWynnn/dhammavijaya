@@ -61,8 +61,8 @@ export default function AccountEntry({ origin, children, language, setLanguage }
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const compact = windowHeight < 760;
   const portraitHeight = Math.min(windowHeight * 0.34, windowWidth * 0.75 * (925 / 633), 280);
-  const [splash, setSplash] = useState(true);
-  const [enter, setEnter] = useState(false);
+  const [showDedication, setShowDedication] = useState(true);
+  const [showAccount, setShowAccount] = useState(false);
   const [account, setAccount] = useState<Account | null>(null);
   const [verificationUnavailable, setVerificationUnavailable] = useState(false);
   const [restoring, setRestoring] = useState(true);
@@ -70,6 +70,7 @@ export default function AccountEntry({ origin, children, language, setLanguage }
   const [error, setError] = useState('');
   const signingIn = useRef(false);
   const [activeProvider, setActiveProvider] = useState<Provider | null>(null);
+  const splash = showDedication || restoring;
   const my = language === 'my';
   const label = (mm: string, en: string) => my ? mm : en;
 
@@ -77,7 +78,7 @@ export default function AccountEntry({ origin, children, language, setLanguage }
     let active = true;
     const controller = new AbortController();
     const restoreTimeout = setTimeout(() => controller.abort(), 5000);
-    const timer = setTimeout(() => { if (active) setSplash(false); }, 3000);
+    const timer = setTimeout(() => { if (active) setShowDedication(false); }, 3000);
     void (async () => {
       const session = await storedSession();
       if (!session) return;
@@ -126,13 +127,13 @@ export default function AccountEntry({ origin, children, language, setLanguage }
   }, []);
 
   useEffect(() => {
-    if (Platform.OS !== 'android' || splash || account || enter) return;
+    if (Platform.OS !== 'android' || splash || account || !showAccount) return;
     const warmed = warmUpAsync().catch(() => null);
     return () => {
       void warmed.then(result => result?.servicePackage
         ? coolDownAsync(result.servicePackage) : undefined).catch(() => {});
     };
-  }, [splash, account, enter]);
+  }, [splash, account, showAccount]);
 
   async function signIn(provider: Provider) {
     if (signingIn.current) return;
@@ -176,7 +177,7 @@ export default function AccountEntry({ origin, children, language, setLanguage }
       await SecureStore.setItemAsync(accountCacheKey, JSON.stringify(current.account));
       setAccount(current.account);
       setVerificationUnavailable(false);
-      setEnter(true);
+      setShowAccount(false);
     } catch {
       setError('failed');
     } finally {
@@ -208,7 +209,7 @@ export default function AccountEntry({ origin, children, language, setLanguage }
     }
   }
 
-  if (!splash && enter) return children(account, () => { setError(''); setEnter(false); });
+  if (!splash && !showAccount) return children(account, () => { setError(''); setShowAccount(true); });
 
   const copy = welcome[my ? 'my' : 'en'];
   return <SafeAreaView style={styles.safeScreen}>
@@ -238,10 +239,10 @@ export default function AccountEntry({ origin, children, language, setLanguage }
     </View> : <View style={[styles.actions, compact && styles.compactSection, styles.bottomActions]}>
       {account ? (
         <View style={styles.accountRow}>
-          <GlassButton accessibilityRole="button" disabled={busy || restoring} style={[styles.primary, styles.accountButton]} onPress={() => setEnter(true)}>
-            <Text style={styles.primaryLabel}>{(busy || restoring) ? label('ခဏစောင့်ပါ…', 'Please wait…') : label('ဆက်သုံးမည်', 'Continue')}</Text>
+          <GlassButton accessibilityRole="button" disabled={busy} style={[styles.primary, styles.accountButton]} onPress={() => setShowAccount(false)}>
+            <Text style={styles.primaryLabel}>{busy ? label('ခဏစောင့်ပါ…', 'Please wait…') : label('ဆက်သုံးမည်', 'Continue')}</Text>
           </GlassButton>
-          <GlassButton accessibilityRole="button" disabled={busy || restoring} style={[styles.outlined, styles.accountButton]} onPress={() => void signOut()}>
+          <GlassButton accessibilityRole="button" disabled={busy} style={[styles.outlined, styles.accountButton]} onPress={() => void signOut()}>
             <Text style={styles.outlinedLabel}>{label('အကောင့်မှ ထွက်မည်', 'Sign out')}</Text>
           </GlassButton>
         </View>
@@ -251,8 +252,8 @@ export default function AccountEntry({ origin, children, language, setLanguage }
             {providers.map(provider => {
               const name = provider === 'google' ? 'Google' : 'Facebook';
               return <GlassButton key={provider} accessibilityRole="button" accessibilityLabel={my ? name + ' ဖြင့် ဝင်မည်' : 'Continue with ' + name}
-                accessibilityState={{ disabled: busy || restoring, busy: activeProvider === provider }} disabled={busy || restoring}
-                style={[styles.social, (busy || restoring) && styles.disabled]} onPress={() => void signIn(provider)}>
+                accessibilityState={{ disabled: busy, busy: activeProvider === provider }} disabled={busy}
+                style={[styles.social, busy && styles.disabled]} onPress={() => void signIn(provider)}>
                 <View style={styles.providerIcon}>{activeProvider === provider
                   ? <ActivityIndicator size="small" color={colors.accentPrimary} />
                   : <ProviderMark google={provider === 'google'} />}</View><Text style={styles.providerText}>{name}</Text>
@@ -260,7 +261,7 @@ export default function AccountEntry({ origin, children, language, setLanguage }
             })}
           </View>
           <View style={styles.row}><View style={styles.line}/><Text style={styles.note}>{copy.or}</Text><View style={styles.line}/></View>
-          <GlassButton accessibilityRole="button" disabled={busy || restoring} style={[styles.primary, styles.guestButton]} onPress={() => setEnter(true)}>
+          <GlassButton accessibilityRole="button" disabled={busy} style={[styles.primary, styles.guestButton]} onPress={() => setShowAccount(false)}>
             <Text style={styles.primaryLabel}>{copy.prefix}<Text style={!my && styles.underline}>{copy.guest}</Text></Text>
           </GlassButton>
         </>

@@ -47,6 +47,7 @@ export interface ActiveSession extends Session {
 export interface PracticeSession extends Session {
   endedAt: number;
   completed: boolean;
+  note?: string;
 }
 
 export type MeritActivity = 'precepts' | 'reading' | 'offering' | 'listening' | 'sitting' | 'samatha';

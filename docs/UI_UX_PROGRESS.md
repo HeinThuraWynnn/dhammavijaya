@@ -1,8 +1,19 @@
 # Dhamma Vijaya — UI/UX Progress Handoff
 
-**Last Updated:** 4 December 2026 (`Asia/Bangkok`)
-**Current Phase:** **Merit round tracking and Web/Expo parity update in progress — verification pending**
-**Repository Baseline:** Commit `a5b4a7c` on `main`; current work is not yet committed
+**Last Updated:** 11 December 2026 (`Asia/Bangkok`)
+**Current Phase:** **Requested Expo mobile UX slice implemented and installed on iPhone and Android emulator; wider Web/PWA acceptance remains open**
+**Repository Baseline:** Commit `c34926e` on `main` before the 11 December feature branch commit
+
+### 11 December 2026 — Expo mobile UX and Merit round recovery
+- **Navigation and Merit:** Made Merit the home tab and raised it as the center navigation action. Removed the redundant Today tab, moved Journal to the first position, renamed the book tab to `ဓမ္မစာပေ`, and connected the Merit guide actions to their relevant meditation, talks and books tabs.
+- **Journal:** Added a compact calendar flow with day, week, month and year filters; separate practice, Merit and lotus views; expandable note details; Burmese date/time and number formatting; and per-day lotus counts from completed six-seed rounds.
+- **Merit recovery:** Manual Merit saves now begin a round when needed. Startup reconciliation backfills unassigned historical Merit records and completed timer sessions, so a full six-seed day such as 11 December is restored as a completed lotus round. Repeated categories before a round completes do not start an extra round.
+- **Meditation:** Enlarged the setup clock circle, reduced the timer digits and anchored the start action low on the screen. Duration presets now use a balanced three-column layout and display one hour, one and a half hours, and two hours as hours. Precept and offering details open in bottom sheets.
+- **Discussion notes:** The early-stop confirmation accepts an optional `တရားဆွေးနွေးရန်` note. Saved notes appear on the session-saved card and as expandable details in Practice Journal history.
+- **Dhamma and books:** Refined talk rows and mini-player controls, added a listening-note flow, improved book shelf and PDF reader controls, and added loading skeletons and download/offline progress UI.
+- **Verification (11 Dec):** Merit round regression tests passed (**6/6**); mobile TypeScript check and ESLint passed. iOS Release build succeeded and installed/launched on Thomaz’s iPhone. Android debug build succeeded and installed/launched on the Medium Phone emulator; visual smoke checks confirmed the precept bottom sheet and the aligned timer duration grid. The broader Web/PWA responsive and editorial acceptance matrix is still open.
+
+---
 
 ### 4 December 2026 — Merit rounds and cross-platform refinement
 - Added shared daily Merit rounds with six unique categories (`sila`, `saddha`, `viriya`, `panna`, `samadhi`, `sati`), round completion timestamps, duplicate protection and Burmese numeral formatting in `packages/shared/src/meritRounds.ts` and shared models.

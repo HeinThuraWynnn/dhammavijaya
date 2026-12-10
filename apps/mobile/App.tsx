@@ -1,17 +1,21 @@
 import GlassButton from './GlassButton';
 import LanguageToggle, { type Language } from './LanguageToggle';
 import AccountEntry from './AccountEntry';
-import { useCallback, useEffect, useState } from 'react';
-import { AppState, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { AppState, Image, Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { colors, createCatalogClient, currentMeritRound, finish, hostedApiOrigin, localDay, lotusRecord, radii, recordMeritPractice, recordQualifyingTimerPractice, reconcile, seedKeys, spacing, startMeritRound, touchTargets, typography } from '@repo/shared';
+import { burmeseNumber, colors, createCatalogClient, currentMeritRound, finish, hostedApiOrigin, localDay, lotusRecord, radii, recordMeritPractice, recordQualifyingTimerPractice, reconcile, reconcileMeritRounds, seedKeys, spacing, startMeritRound, touchTargets, typography } from '@repo/shared';
 import type { PracticeSession, PracticeState, PracticeUpdate, Catalogs } from '@repo/shared';
-import { ActiveSession, CompletionCard, formatSessionMinutes } from './ActiveSession';
-import { IconAccount, IconJournal, IconLotus, IconTalks, IconToday } from './Icons';
+import { ActiveSession, CompletionCard } from './ActiveSession';
+import { IconAccount, IconBooks, IconJournal, IconMeditation, IconTalks } from './Icons';
 import TalkPlayer from './TalkPlayer';
+import TalkRow from './TalkRow';
+import IconButton from './IconButton';
 import MobileBookShelf from './MobileBookShelf';
 import MeritEmblem from './MeritEmblem';
+import JournalOverview from './JournalOverview';
+import { BookSkeleton } from './BookLoading';
 import { localStorage } from './storage';
 import { connectivity, type ConnectivitySnapshot } from './connectivity';
 
@@ -21,12 +25,11 @@ const catalog = createCatalogClient(origin);
 const offeringKinds = ['water', 'light', 'flowers', 'meal', 'other'] as const;
 type OfferingKind = (typeof offeringKinds)[number];
 
-const meritActivities = ['precepts', 'reading', 'offering', 'listening'] as const;
-type Activity = (typeof meritActivities)[number];
+type Activity = 'precepts' | 'reading' | 'offering' | 'listening';
 
 const meritLabels = {
   my: {
-    menu: 'ကုသိုလ်', seeds: 'ကုသိုလ်မျိုးစေ့', empty: 'မျိုးစေ့ မရှိသေးပါ', log: 'ကုသိုလ်မှတ်တမ်း', save: 'သိမ်းမည်',
+    menu: 'ကုသိုလ်', empty: 'မျိုးစေ့ မရှိသေးပါ', log: 'ကုသိုလ်မှတ်တမ်း', save: 'သိမ်းမည်',
     saved: 'ကုသိုလ်မှတ်တမ်း သိမ်းပြီးပါပြီ။', note: 'မှတ်စု', reflection: 'ဖတ်ပြီး မှတ်သားမိတာ',
     offeringType: 'အလှူအမျိုးအစား', offerings: { water: 'ရေချမ်း', light: 'ဆီမီး', flowers: 'ပန်း', meal: 'ဆွမ်း', other: 'အခြား' },
     preceptCount: 'ခံယူခဲ့သောသီလ', five: 'ငါးပါးသီလ', eight: 'ရှစ်ပါးသီလ', bookChapter: 'စာအုပ်နှင့် အခန်း',
@@ -34,7 +37,7 @@ const meritLabels = {
     names: ['သီလ', 'ပညာ', 'သဒ္ဓါ', 'ဝီရိယ', 'သတိ', 'သမာဓိ'],
   },
   en: {
-    menu: 'Merit', seeds: 'Seeds of merit', empty: 'No seeds collected yet', log: 'Merit activity log', save: 'Save activity',
+    menu: 'Merit', empty: 'No seeds collected yet', log: 'Merit activity log', save: 'Save activity',
     saved: 'Merit activity saved.', note: 'Optional note', reflection: 'Reading reflection',
     offeringType: 'Offering type', offerings: { water: 'Water', light: 'Lamp', flowers: 'Flowers', meal: 'Meal', other: 'Other' },
     preceptCount: 'Precepts undertaken', five: 'Five precepts', eight: 'Eight precepts', bookChapter: 'Book and chapter',
@@ -43,15 +46,16 @@ const meritLabels = {
   },
 };
 
-const durations = [5, 10, 15, 20, 30, 45, 60];
+const durations = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 const modes = ['sitting', 'walking'] as const;
 type Mode = (typeof modes)[number];
+type MeritSheet = 'precepts' | 'offering' | null;
 type CatalogResult<T> = { items: T; offline: boolean } | 'unavailable';
 
 const labels = {
   my: {
-    today: 'ယနေ့ တရားအားထုတ်မှု', todayTab: 'ယနေ့', sitting: 'ထိုင်တရား', walking: 'စင်္ကြံတရား', minute: 'မိနစ်',
-    underMinute: '၁ မိနစ်အောက်', todayTotal: 'ယနေ့ အားထုတ်ချိန်',
+    todayTab: 'ယနေ့', meditationTab: 'တရားမှတ်', talksTab: 'တရားတော်', sitting: 'ထိုင်တရား', walking: 'စင်္ကြံတရား', minute: 'မိနစ်', hour: 'နာရီ', hours: 'နာရီ', hourHalf: 'နာရီခွဲ', discussionNote: 'တရားဆွေးနွေးရန်',
+    underMinute: '၁ မိနစ်အောက်', todayTotal: 'ယနေ့ အားထုတ်ချိန်', zeroMinutes: '၀ မိနစ်',
     start: 'စတင်မည်', stop: 'ရပ်မည်', loading: 'မှတ်တမ်း ဖွင့်နေသည်…',
     error: 'မှတ်တမ်းကို အသုံးပြု၍ မရပါ။', retry: 'ပြန်စမ်းမည်',
     journal: 'မှတ်တမ်း', sessions: 'အားထုတ်မှု', lotuses: 'ကြာပန်း', dhamma: 'တရားစာစု',
@@ -72,8 +76,8 @@ const labels = {
     viriya: 'ဝီရိယ', sati: 'သတိ', samadhi: 'သမာဓိ',
   },
   en: {
-    today: 'Today’s practice', todayTab: 'Today', sitting: 'Sitting', walking: 'Walking meditation', minute: 'min',
-    underMinute: 'Under 1 min', todayTotal: 'Practice today',
+    todayTab: 'Today', meditationTab: 'Meditation', talksTab: 'Dhamma', sitting: 'Sitting', walking: 'Walking meditation', minute: 'min', hour: 'hour', hours: 'hours', hourHalf: '1.5 hours', discussionNote: 'Discussion note',
+    underMinute: 'Under 1 min', todayTotal: 'Practice today', zeroMinutes: '0 min',
     start: 'Begin practice', stop: 'End session', loading: 'Loading practice…',
     error: 'Practice storage is unavailable.', retry: 'Try again',
     journal: 'Journal', sessions: 'sessions', lotuses: 'lotuses', dhamma: 'Dhamma library',
@@ -107,15 +111,19 @@ export default function App() {
 function PracticeApp({ accountId, openAccount, language, setLanguage }: { accountId?: string; openAccount: () => void; language: Language; setLanguage: (language: Language) => void }) {
   const { height: windowHeight } = useWindowDimensions();
   const compact = windowHeight < 760;
-  const [tab, setTab] = useState<'today' | 'merit' | 'talks' | 'journal'>('today');
+  const [tab, setTab] = useState<'meditation' | 'merit' | 'talks' | 'books' | 'journal'>('merit');
   const showMerit = tab === 'merit';
   const [activity, setActivity] = useState<Activity>('precepts');
+  const [meritSheet, setMeritSheet] = useState<MeritSheet>(null);
   const [preceptCount, setPreceptCount] = useState<'5' | '8'>('5');
   const [offeringKind, setOfferingKind] = useState<OfferingKind>('water');
   const [bookChapter, setBookChapter] = useState('');
   const [note, setNote] = useState('');
   const [meritSaved, setMeritSaved] = useState(false);
   const [recordingPractice, setRecordingPractice] = useState<string | null>(null);
+  const [noteTalk, setNoteTalk] = useState<Catalogs['youtube'][number] | null>(null);
+  const [talkNote, setTalkNote] = useState('');
+  const [talkNoteError, setTalkNoteError] = useState(false);
   const [mode, setMode] = useState<Mode>('sitting');
   const [duration, setDuration] = useState(15);
   const [practice, setPractice] = useState<PracticeState>();
@@ -123,13 +131,21 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
   const [todayNow, setTodayNow] = useState(() => Date.now());
   const [books, setBooks] = useState<CatalogResult<Catalogs['books']>>();
   const [talks, setTalks] = useState<CatalogResult<Catalogs['youtube']>>();
-  const [talkSection, setTalkSection] = useState<'books' | 'talks'>('talks');
   const [selectedTalk, setSelectedTalk] = useState<Catalogs['youtube'][number] | null>(null);
   const [talkMinimized, setTalkMinimized] = useState(false);
+  const talkExpanded = Boolean(selectedTalk) && !talkMinimized;
+  const toggleTalkSize = useCallback(() => setTalkMinimized(value => !value), []);
+  function openTalkNote(talk: Catalogs['youtube'][number]) {
+    setTalkNote('');
+    setTalkNoteError(false);
+    setNoteTalk(talk);
+  }
   const [connection, setConnection] = useState<ConnectivitySnapshot>(connectivity.current());
-  const talksLabel = language === 'my' ? 'တရားတော်များ' : 'Dhamma talks';
   const [storageError, setStorageError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const pageScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const focusedPageInput = useRef<ReturnType<typeof TextInput.State.currentlyFocusedInput>>(undefined);
+  const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
   const t = labels[language];
   const merit = meritLabels[language];
   const todayDay = localDay(todayNow);
@@ -140,7 +156,38 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
 
   const session = practice?.active ?? null;
   const setupClock = `${String(duration).padStart(2, '0')}:00`;
-  const activeToday = Boolean(session) && tab === 'today';
+  const activeMeditation = tab === 'meditation';
+  const durationLabel = (value: number) => {
+    if (value === 90) return language === 'my' ? `${burmeseNumber(1)} ${t.hourHalf}` : t.hourHalf;
+    if (value >= 60 && value % 60 === 0) {
+      const hours = value / 60;
+      return `${language === 'my' ? burmeseNumber(hours) : hours} ${hours === 1 ? t.hour : t.hours}`;
+    }
+    return `${language === 'my' ? burmeseNumber(value) : value} ${t.minute}`;
+  };
+
+  const revealPageInput = useCallback(() => {
+    requestAnimationFrame(() => {
+      const input = focusedPageInput.current;
+      if (input && TextInput.State.currentlyFocusedInput() === input) {
+        pageScroll.current?.scrollResponderScrollNativeHandleToKeyboard(input, spacing[6], true);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => {
+      setKeyboardVisible(true);
+      revealPageInput();
+    });
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => { shown.remove(); hidden.remove(); };
+  }, [revealPageInput]);
+
+  function focusPageInput() {
+    focusedPageInput.current = TextInput.State.currentlyFocusedInput();
+    if (Keyboard.isVisible()) revealPageInput();
+  }
 
   const updatePractice = useCallback(async (update: PracticeUpdate) => {
     try {
@@ -157,11 +204,12 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
   const refresh = useCallback(async () => {
     let recovered: PracticeSession | null = null;
     const next = await updatePractice(state => {
-      const reconciled = reconcile(state, Date.now());
+      const now = Date.now();
+      const reconciled = reconcile(state, now);
       if (reconciled !== state && state.active && !reconciled.active && reconciled.history[0]?.id === state.active.id) {
         recovered = reconciled.history[0];
       }
-      return reconciled;
+      return reconcileMeritRounds(reconciled);
     });
     if (next && recovered) {
       const credited = await updatePractice(state => recordQualifyingTimerPractice(state, recovered!));
@@ -170,6 +218,12 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
     }
     return next;
   }, [updatePractice]);
+
+  useEffect(() => {
+    if (!session || tab === 'meditation') return;
+    const timeout = setTimeout(() => void refresh(), Math.max(0, session.deadline - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [refresh, session, tab]);
 
   useEffect(() => {
     const unsubscribe = connectivity.subscribe(setConnection);
@@ -233,16 +287,20 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
     setBusy(false);
   }
 
-  async function stopSession() {
+  async function stopSession(discussionNote = '') {
     if (!session || busy || storageError) return;
     setBusy(true);
     let stoppedSession: PracticeSession | null = null;
     const next = await updatePractice(state => {
       if (state.active?.id !== session.id) return state;
       const finished = finish(state, Date.now());
-      if (finished !== state) stoppedSession = finished.history[0] ?? null;
+      if (finished !== state) {
+        const savedSession = finished.history[0];
+        stoppedSession = savedSession && discussionNote.trim() ? { ...savedSession, note: discussionNote.trim() } : savedSession ?? null;
+      }
       if (finished === state || !stoppedSession) return finished;
-      return recordQualifyingTimerPractice(finished, stoppedSession);
+      const noted = discussionNote.trim() ? { ...finished, history: [stoppedSession, ...finished.history.slice(1)] } : finished;
+      return recordQualifyingTimerPractice(noted, stoppedSession);
     });
     if (next && stoppedSession) setLastFinished(stoppedSession);
     setBusy(false);
@@ -266,20 +324,23 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
     setBusy(true);
     const next = await updatePractice(state => {
       const timestamp = Date.now();
-      const entries = state.merit ?? [];
-      let nextState: PracticeState = {
-        ...state,
-        merit: [...entries, { id: `merit-${timestamp}-${entries.length}`, day: localDay(timestamp), activity, detail, note: note.trim() }],
+      const nextState = reconcileMeritRounds(state);
+      const entries = nextState.merit ?? [];
+      const activityId = `merit-${timestamp}-${entries.length}`;
+      const withLegacyEntry: PracticeState = {
+        ...nextState,
+        merit: [...entries, { id: activityId, day: localDay(timestamp), activity, detail, note: note.trim() }],
       };
       const category = { precepts: 'sila', reading: 'panna', offering: 'saddha', listening: 'viriya' }[activity] as 'sila'|'panna'|'saddha'|'viriya';
-      const round = currentMeritRound(nextState, timestamp);
-      if (round.round && round.count === 6) nextState = startMeritRound(nextState, timestamp, `round-${timestamp}`);
-      return recordMeritPractice(nextState, { id: `merit-${timestamp}-${entries.length}`, category, kind: activity, detail, note: note.trim(), recordedAt: timestamp });
+      const recorded = recordMeritPractice(withLegacyEntry, { id: activityId, category, kind: activity, detail, note: note.trim(), recordedAt: timestamp, startRoundIfNeeded: true });
+      return reconcileMeritRounds(recorded);
     });
     if (next) {
+      Keyboard.dismiss();
       setNote('');
       setBookChapter('');
       setMeritSaved(true);
+      setMeritSheet(null);
     }
     setBusy(false);
   }
@@ -287,7 +348,9 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar style="dark" />
-      <ScrollView alwaysBounceVertical={false} key={tab} style={styles.screen} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.page, compact && styles.compactPage, activeToday && styles.timerPage]}>
+      <KeyboardAvoidingView behavior="padding" style={styles.screen}>
+      <ScrollView ref={pageScroll} alwaysBounceVertical={false} key={tab} style={styles.screen} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.page, compact && styles.compactPage, activeMeditation && styles.timerPage]}
+        accessibilityElementsHidden={talkExpanded} importantForAccessibility={talkExpanded ? 'no-hide-descendants' : 'auto'}>
         <View style={styles.header}>
           <View style={styles.brand}>
             <Image source={require('../web/site-assets/icon-192.png')} style={styles.logo} accessible={false} />
@@ -304,135 +367,94 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
           </View>
         </View>
 
-        {!activeToday && tab !== 'today' && connection.status !== 'ONLINE' && <Text style={styles.networkHint}>{connection.status === 'OFFLINE' ? (language === 'my' ? 'အော့ဖ်လိုင်း · သိမ်းထားသော အကြောင်းအရာများကို ရနိုင်ပါသည်။' : 'Offline · saved content is available.') : connection.status === 'SERVER_UNAVAILABLE' ? (language === 'my' ? 'ဆာဗာကို ခဏတာ အသုံးမပြုနိုင်ပါ။' : 'The service is temporarily unavailable.') : connection.status === 'DEGRADED' ? (language === 'my' ? 'အင်တာနက်ချိတ်ဆက်မှု မတည်ငြိမ်ပါ။' : 'Internet access is limited.') : (language === 'my' ? 'ချိတ်ဆက်မှုကို စစ်ဆေးနေသည်။' : 'Checking connection.')}</Text>}
+        {(tab === 'books' || tab === 'talks') && connection.status !== 'ONLINE' && <Text style={styles.networkHint}>{connection.status === 'OFFLINE' ? (language === 'my' ? 'အော့ဖ်လိုင်း · သိမ်းထားသော အကြောင်းအရာများကို ရနိုင်ပါသည်။' : 'Offline · saved content is available.') : connection.status === 'SERVER_UNAVAILABLE' ? (language === 'my' ? 'ဆာဗာကို ခဏတာ အသုံးမပြုနိုင်ပါ။' : 'The service is temporarily unavailable.') : connection.status === 'DEGRADED' ? (language === 'my' ? 'အင်တာနက်ချိတ်ဆက်မှု မတည်ငြိမ်ပါ။' : 'Internet access is limited.') : (language === 'my' ? 'ချိတ်ဆက်မှုကို စစ်ဆေးနေသည်။' : 'Checking connection.')}</Text>}
 
-        {tab === 'journal' ? <View style={styles.summaryCard}>
-          <Text accessibilityRole="header" style={styles.heading}>{t.journal}</Text>
-          <Text style={styles.cardHeading}>{language === 'my' ? 'အားထုတ်မှုမှတ်တမ်း' : 'Practice history'}</Text>
-          {(practice?.history ?? []).map(entry => <View key={entry.id} style={styles.logEntry}>
-            <Text style={styles.option}>{entry.kind === 'walking' ? t.walking : t.sitting}</Text>
-            <Text style={styles.muted}>{new Date(entry.startedAt).toLocaleString(language === 'my' ? 'my-MM' : 'en', { dateStyle: 'medium', timeStyle: 'short' })} · {formatSessionMinutes(entry.endedAt - entry.startedAt, t)}</Text>
-          </View>)}
-          {!practice?.history.length && <Text style={styles.muted}>{language === 'my' ? 'မှတ်တမ်း မရှိသေးပါ။' : 'No practice sessions yet.'}</Text>}
-          <Text style={styles.cardHeading}>{language === 'my' ? 'နေ့စဉ် ကုသိုလ်မျိုးစေ့' : 'Daily activity'}</Text>
-          <Text style={styles.muted}>{practice ? `${lotus?.flowers.length ?? 0} ${t.lotuses}` : '—'}</Text>
-          {(practice?.meritRounds ?? []).slice().reverse().map((round, index) => {
-            const entries = (practice?.meritActivities ?? []).filter(entry => entry.roundId === round.id);
-            return <View key={round.id} style={styles.logEntry}><Text style={styles.option}>{round.completedAt ? (language === 'my' ? 'ကုသိုလ်မျိုးစေ့မှတ်တမ်း' : 'Seeds of merit record') : `Round ${index + 1}`} · {round.day} · {entries.length}/6</Text>
-              {entries.map(entry => <Text key={entry.id} style={styles.muted}>{merit.names[seedKeys.indexOf(entry.category)]} · {entry.detail || entry.kind}{entry.note ? ` · ${entry.note}` : ''}</Text>)}
-            </View>;
-          })}
-        </View> : tab === 'talks' ? <>
-          <Text accessibilityRole="header" style={styles.heading}>{talksLabel}</Text>
-          <View style={styles.choices}>
-            <GlassButton accessibilityRole="tab" accessibilityState={{ selected: talkSection === 'books' }} onPress={() => setTalkSection('books')} style={[styles.mode, talkSection === 'books' && styles.selected]}>
-              <Text style={[styles.option, talkSection === 'books' && styles.selectedText]}>{language === 'my' ? 'ဓမ္မစာပေ' : 'Dhamma literature'}</Text>
-            </GlassButton>
-            <GlassButton accessibilityRole="tab" accessibilityState={{ selected: talkSection === 'talks' }} onPress={() => setTalkSection('talks')} style={[styles.mode, talkSection === 'talks' && styles.selected]}>
-              <Text style={[styles.option, talkSection === 'talks' && styles.selectedText]}>{language === 'my' ? 'ဓမ္မတရားတော်များ' : 'Dhamma talks'}</Text>
-            </GlassButton>
-          </View>
-          {talkSection === 'books' ? books && books !== 'unavailable' ? <MobileBookShelf books={books.items} my={language === 'my'} onRecord={book => {
+        {tab === 'journal' ? <JournalOverview practice={practice} language={language} now={todayNow} /> : tab === 'talks' || tab === 'books' ? <>
+          {tab === 'books' ? books && books !== 'unavailable' ? <MobileBookShelf books={books.items} my={language === 'my'} onSearchFocus={focusPageInput} onRecord={async (book, note) => {
             const timestamp = Date.now();
-            void updatePractice(state => {
+            const saved = await updatePractice(state => {
               const current = currentMeritRound(state, timestamp);
               const base = current.round?.completedAt ? startMeritRound(state, timestamp, `round-${timestamp}`) : state;
-              return recordMeritPractice(base, { id: `reading-${timestamp}-${book.id}`, category: 'panna', kind: 'reading', detail: book.title || book.number, recordedAt: timestamp, startRoundIfNeeded: true });
+              return recordMeritPractice(base, { id: `reading-${timestamp}-${book.id}`, category: 'panna', kind: 'reading', detail: book.title || book.number, note, recordedAt: timestamp, startRoundIfNeeded: true });
             });
-          }} /> : <Text style={styles.muted}>{books ? t.catalogError : t.catalogLoading}</Text> : talks && talks !== 'unavailable' ? <>
+            if (saved && note) setTab('journal');
+            return Boolean(saved);
+          }} /> : books ? <Text style={styles.muted}>{t.catalogError}</Text> : <BookSkeleton my={language === 'my'} /> : talks && talks !== 'unavailable' ? <>
             {talks.offline && <Text style={styles.muted}>{t.offline}</Text>}
             {!talks.items.length && <Text style={styles.muted}>{language === 'my' ? 'တရားတော် မရှိသေးပါ။' : 'No talks available yet.'}</Text>}
-            {talks.items.map(talk => <GlassButton key={talk.id} accessibilityRole="button"
-              style={styles.collectionRow} onPress={() => { setTalkMinimized(false); setSelectedTalk(talk); }}>
-              <Text style={styles.muted}>YouTube · {talk.kind}</Text>
-              <Text style={styles.cardHeading}>{talk.title}</Text>
-            </GlassButton>)}
-            {talks.items.map(talk => <GlassButton key={`record-${talk.id}`} accessibilityRole="button" disabled={recordingPractice === talk.id} onPress={async () => {
-              if (recordingPractice === talk.id) return;
-              setRecordingPractice(talk.id);
-              const timestamp = Date.now();
-              await updatePractice(state => {
-                const current = currentMeritRound(state, timestamp);
-                const base = current.round?.completedAt ? startMeritRound(state, timestamp, `round-${timestamp}`) : state;
-                return recordMeritPractice(base, { id: `listen-${timestamp}-${talk.id}`, category: 'viriya', kind: 'listening', detail: talk.title, recordedAt: timestamp, startRoundIfNeeded: true });
-              });
-              setRecordingPractice(null);
-            }}><Text style={styles.muted}>{recordingPractice === talk.id ? (language === 'my' ? 'သိမ်းနေသည်…' : 'Saving…') : (language === 'my' ? `တရားနာပြီး မှတ်ရန် · ${talk.title}` : `Record listening · ${talk.title}`)}</Text></GlassButton>)}
-          </> : <Text style={styles.muted}>{talks ? t.catalogError : t.catalogLoading}</Text>}
+            {talks.items.map(talk => <TalkRow key={talk.id} talk={talk} my={language === 'my'}
+              onPlay={() => { setTalkMinimized(false); setSelectedTalk(talk); }} onNote={() => openTalkNote(talk)} />)}
+          </> : talks ? <Text style={styles.muted}>{t.catalogError}</Text> : <BookSkeleton my={language === 'my'} kind="talks" />}
         </> : showMerit ? <>
-          <Text style={styles.heading} accessibilityRole="header">{merit.menu}</Text>
-          <View style={styles.practice}>
-            <Text style={styles.cardHeading}>{merit.seeds}</Text>
-            <Text style={styles.muted}>{language === 'my' ? 'ယနေ့ မပြည့်သေးသော မျိုးစေ့များကို နောက်နေ့တွင် ဆက်လက်စုဆောင်းနိုင်ပါသည်။' : 'Seeds carry forward until all six form a lotus.'}</Text>
+          <View style={styles.meritIntro}>
             <MeritEmblem lit={litSeeds} label={litNames.join(', ') || merit.empty} />
-            <View style={styles.choices}>
-              {seedKeys.map((seed, index) => (
-                <Text key={seed} style={[styles.seed, litSeeds.includes(seed) && styles.selected]}>
-                  {litSeeds.includes(seed) ? '✓ ' : ''}{merit.names[index]}
-                </Text>
-              ))}
-            </View>
-            <Text style={styles.muted}>{lotus ? `${lotus.flowers.length} ${t.lotuses}` : t.loading}</Text>
+            <Text style={[styles.muted, styles.meritCaption]}>{language === 'my' ? 'ယနေ့ မပြည့်သေးသော ကုသိုလ်မျိုးစေ့ ကြာပန်းများကို နောက်နေ့တွင် ဆက်လက်စုဆောင်းနိုင်ပါသည်။' : 'Seeds carry forward until all six form a lotus.'}</Text>
           </View>
           <View style={styles.practice}>
-            <Text style={styles.cardHeading}>{merit.log}</Text>
+            <Text style={styles.cardHeading}>{language === 'my' ? 'ကုသိုလ်ပြုရန် လမ်းညွှန်' : 'Ways to make merit'}</Text>
             <View style={styles.choices}>
-              {meritActivities.map(value => (
+              {(['precepts', 'offering'] as const).map(value => (
                 <GlassButton key={value} accessibilityRole="button" accessibilityState={{ selected: activity === value }}
-                  onPress={() => { setActivity(value); setMeritSaved(false); }} style={[styles.mode, activity === value && styles.selected]}>
+                  onPress={() => { if (activity !== value) setNote(''); setActivity(value); setMeritSaved(false); setMeritSheet(value); }} style={[styles.mode, styles.meritGuideHalf, activity === value && styles.selected]}>
                   <Text style={[styles.option, activity === value && styles.selectedText]}>{merit[value]}</Text>
                 </GlassButton>
               ))}
+              <GlassButton accessibilityRole="button" onPress={() => setTab('meditation')} style={[styles.mode, styles.meritGuideFull]}>
+                <Text style={styles.option}>{language === 'my' ? 'တရားရှုမှတ်ခြင်း' : 'Meditation'}</Text>
+              </GlassButton>
+              <GlassButton accessibilityRole="button" onPress={() => setTab('talks')} style={[styles.mode, styles.meritGuideHalf]}>
+                <Text style={styles.option}>{language === 'my' ? 'တရားတော်နာခြင်း' : 'Listen to teachings'}</Text>
+              </GlassButton>
+              <GlassButton accessibilityRole="button" onPress={() => setTab('books')} style={[styles.mode, styles.meritGuideHalf]}>
+                <Text style={styles.option}>{language === 'my' ? 'တရားစာပေဖတ်ခြင်း' : 'Read Dhamma books'}</Text>
+              </GlassButton>
             </View>
-            {activity === 'precepts' && <View style={styles.meritField}>
-              <Text style={styles.cardHeading}>{merit.preceptCount}</Text>
-              <View style={styles.choices}>
-                {(['5', '8'] as const).map(count => (
-                  <GlassButton key={count} accessibilityRole="button" accessibilityState={{ selected: preceptCount === count }}
-                    onPress={() => { setPreceptCount(count); setMeritSaved(false); }}
-                    style={[styles.mode, preceptCount === count && styles.selected]}>
-                    <Text style={[styles.option, preceptCount === count && styles.selectedText]}>{count === '5' ? merit.five : merit.eight}</Text>
-                  </GlassButton>
-                ))}
-              </View>
-            </View>}
-            {activity === 'reading' && <View style={styles.meritField}>
-              <Text style={styles.cardHeading}>{merit.bookChapter}</Text>
-              <TextInput accessibilityLabel={merit.bookChapter} value={bookChapter} maxLength={160}
-                onChangeText={value => { setBookChapter(value); setMeritSaved(false); }} style={[styles.note, styles.singleLine]} />
-            </View>}
-            {activity === 'offering' && <View style={styles.meritField}>
-              <Text style={styles.cardHeading}>{merit.offeringType}</Text>
-              <View style={styles.choices}>
-                {offeringKinds.map(kind => (
-                  <GlassButton key={kind} accessibilityRole="button" accessibilityState={{ selected: offeringKind === kind }}
-                    onPress={() => { setOfferingKind(kind); setMeritSaved(false); }}
-                    style={[styles.mode, offeringKind === kind && styles.selected]}>
-                    <Text style={[styles.option, offeringKind === kind && styles.selectedText]}>{merit.offerings[kind]}</Text>
-                  </GlassButton>
-                ))}
-              </View>
-            </View>}
-            <TextInput accessibilityLabel={activity === 'reading' ? merit.reflection : merit.note}
-              placeholder={activity === 'reading' ? merit.reflection : merit.note} placeholderTextColor={colors.inkMuted}
-              multiline maxLength={3000} value={note} onChangeText={value => { setNote(value); setMeritSaved(false); }} style={styles.note} />
-            <GlassButton accessibilityRole="button" onPress={() => void saveMerit()}
-              disabled={!canSaveMerit}
-              style={({ pressed }) => [styles.primary, (!canSaveMerit || pressed) && styles.dimmed]}>
-              <Text style={styles.primaryText}>{merit.save}</Text>
-            </GlassButton>
             {meritSaved && <Text accessibilityLiveRegion="polite" style={styles.muted}>{merit.saved}</Text>}
-            {practice?.merit?.slice().reverse().map(entry => (
-              <View key={entry.id} style={styles.logEntry}>
-                <Text style={styles.option}>{entry.activity === 'sitting' || entry.activity === 'samatha' ? t.sitting : merit[entry.activity]}</Text>
-                {entry.detail && <Text style={styles.muted}>{entry.activity === 'precepts' && entry.detail === '5'
-                  ? merit.five : entry.activity === 'precepts' && entry.detail === '8' ? merit.eight
-                    : entry.activity === 'offering' && Object.hasOwn(merit.offerings, entry.detail)
-                      ? merit.offerings[entry.detail as OfferingKind] : entry.detail}</Text>}
-                <Text style={styles.muted}>{entry.day}{entry.note ? ` · ${entry.note}` : ''}</Text>
-              </View>
-            ))}
           </View>
+          <Modal visible={meritSheet !== null} transparent animationType="slide" onRequestClose={() => setMeritSheet(null)}>
+            <View style={styles.meritSheetOverlay}>
+              <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={language === 'my' ? 'ပိတ်မည်' : 'Close'} onPress={() => setMeritSheet(null)} />
+              <KeyboardAvoidingView behavior="padding" style={styles.meritSheetKeyboard}>
+                <View style={styles.meritSheet} accessibilityViewIsModal>
+                  <View style={styles.sheetHandle} />
+                  <View style={styles.sheetHeader}>
+                    <Text accessibilityRole="header" style={styles.cardHeading}>{meritSheet === 'precepts' ? merit.precepts : merit.offering}</Text>
+                    <IconButton icon="close" label={language === 'my' ? 'ပိတ်မည်' : 'Close'} onPress={() => setMeritSheet(null)} />
+                  </View>
+                  {meritSheet === 'precepts' ? <View style={styles.meritField}>
+                    <Text style={styles.sheetLabel}>{merit.preceptCount}</Text>
+                    <View style={styles.choices}>
+                      {(['5', '8'] as const).map(count => (
+                        <GlassButton key={count} accessibilityRole="button" accessibilityState={{ selected: preceptCount === count }}
+                          onPress={() => { setPreceptCount(count); setMeritSaved(false); }} style={[styles.mode, styles.sheetChoice, preceptCount === count && styles.selected]}>
+                          <Text style={[styles.option, preceptCount === count && styles.selectedText]}>{count === '5' ? merit.five : merit.eight}</Text>
+                        </GlassButton>
+                      ))}
+                    </View>
+                  </View> : <View style={styles.meritField}>
+                    <Text style={styles.sheetLabel}>{merit.offeringType}</Text>
+                    <View style={styles.choices}>
+                      {offeringKinds.map(kind => (
+                        <GlassButton key={kind} accessibilityRole="button" accessibilityState={{ selected: offeringKind === kind }}
+                          onPress={() => { setOfferingKind(kind); setMeritSaved(false); }} style={[styles.mode, styles.sheetChoice, offeringKind === kind && styles.selected]}>
+                          <Text style={[styles.option, offeringKind === kind && styles.selectedText]}>{merit.offerings[kind]}</Text>
+                        </GlassButton>
+                      ))}
+                    </View>
+                  </View>}
+                  <View style={styles.meritField}>
+                    <Text style={styles.sheetLabel}>{merit.note}</Text>
+                    <TextInput accessibilityLabel={merit.note} placeholder={language === 'my' ? 'မှတ်သားလိုသည်များ (မဖြည့်လည်းရသည်)' : 'Add an optional note'} placeholderTextColor={colors.inkMuted}
+                      multiline scrollEnabled maxLength={3000} value={note} onChangeText={value => { setNote(value); setMeritSaved(false); }} style={[styles.note, styles.multilineNote]} />
+                  </View>
+                  <GlassButton accessibilityRole="button" onPress={() => void saveMerit()} disabled={!canSaveMerit}
+                    style={({ pressed }) => [styles.primary, styles.fullWidthAction, (!canSaveMerit || pressed) && styles.dimmed]}>
+                    <Text style={styles.primaryText}>{merit.save}</Text>
+                  </GlassButton>
+                </View>
+              </KeyboardAvoidingView>
+            </View>
+          </Modal>
         </> : <>
           {session ? (
             <ActiveSession
@@ -450,7 +472,7 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
               onReturn={() => setLastFinished(null)}
             />
           ) : (
-            <View style={styles.practice}>
+            <View style={[styles.practice, styles.timerSetup]}>
               <View style={styles.choices}>
                 {modes.map(value => (
                   <GlassButton key={value} accessibilityRole="button" accessibilityState={{ selected: mode === value }}
@@ -460,20 +482,20 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
                 ))}
               </View>
               <View style={styles.clockFace}>
-                <Text style={styles.clock}>{setupClock}</Text>
+                <Text style={styles.clock}>{language === 'my' ? burmeseNumber(Number(duration)).padStart(2, '၀') + ':၀၀' : setupClock}</Text>
                 <Text style={styles.clockMode}>{t[mode]}</Text>
               </View>
               <View style={styles.choices}>
                 {durations.map(value => (
-                  <GlassButton key={value} accessibilityRole="button" accessibilityLabel={`${value} ${t.minute}`}
+                  <GlassButton key={value} accessibilityRole="button" accessibilityLabel={durationLabel(value)}
                     accessibilityState={{ selected: duration === value }} onPress={() => setDuration(value)}
                     style={[styles.duration, duration === value && styles.selected]}>
-                    <Text style={[styles.option, duration === value && styles.selectedText]}>{value} {t.minute}</Text>
+                    <Text style={[styles.option, duration === value && styles.selectedText]}>{durationLabel(value)}</Text>
                   </GlassButton>
                 ))}
               </View>
               <GlassButton accessibilityRole="button" disabled={!practice || busy || storageError} onPress={() => void startSession()}
-                style={({ pressed }) => [styles.primary, (!practice || busy || storageError || pressed) && styles.dimmed]}>
+                style={({ pressed }) => [styles.primary, styles.fullWidthAction, styles.timerStart, (!practice || busy || storageError || pressed) && styles.dimmed]}>
                 <Text style={styles.primaryText}>{practice ? t.start : t.loading}</Text>
               </GlassButton>
             </View>
@@ -483,31 +505,62 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
         </>}
         {storageError && <View style={styles.feedback}>
           <Text accessibilityRole="alert" style={styles.errorText}>{t.error}</Text>
-          <GlassButton accessibilityRole="button" style={styles.headerButton} onPress={() => void refresh()}>
-            <Text style={styles.headerButtonText}>{t.retry}</Text>
-          </GlassButton>
+          {tab === 'meditation' ? <GlassButton accessibilityRole="button" style={[styles.primary, styles.fullWidthAction]} onPress={() => void refresh()}><Text style={styles.primaryText}>{t.retry}</Text></GlassButton> : <IconButton icon="refresh" label={t.retry} onPress={() => void refresh()} />}
         </View>}
       </ScrollView>
-      {selectedTalk && <TalkPlayer talk={selectedTalk} my={language === 'my'} minimized={talkMinimized}
-        onMinimize={() => setTalkMinimized(value => !value)}
+      {selectedTalk && <TalkPlayer key={selectedTalk.id} talk={selectedTalk} my={language === 'my'} minimized={talkMinimized}
+        onMinimize={toggleTalkSize}
+        onNote={() => openTalkNote(selectedTalk)}
         close={() => { setSelectedTalk(null); setTalkMinimized(false); }} />}
 
-        <View style={styles.bottomNav} accessibilityRole="tablist">
+      <Modal visible={Boolean(noteTalk)} transparent animationType="fade" onRequestClose={() => setNoteTalk(null)}>
+        <KeyboardAvoidingView behavior="padding" style={styles.noteOverlay}>
+          <View style={styles.noteDialog}>
+            <Text accessibilityRole="header" style={styles.cardHeading}>{language === 'my' ? 'တရားနာမှတ်စု' : 'Listening note'}</Text>
+            <Text numberOfLines={2} style={styles.muted}>{noteTalk?.title}</Text>
+            <TextInput accessibilityLabel={language === 'my' ? 'မှတ်စု' : 'Note'} placeholder={language === 'my' ? 'မှတ်သားလိုသည်များ ရေးပါ (မဖြည့်လည်းရသည်)' : 'Write a note (optional)'} multiline scrollEnabled maxLength={3000} value={talkNote} onChangeText={setTalkNote} style={[styles.note, styles.multilineNote]} />
+            {talkNoteError && <Text accessibilityRole="alert" style={styles.errorText}>{t.error}</Text>}
+            <View style={styles.noteActions}>
+              <GlassButton accessibilityRole="button" style={styles.noteCancel} onPress={() => setNoteTalk(null)}><Text style={styles.option}>{language === 'my' ? 'မသိမ်းတော့ပါ' : 'Cancel'}</Text></GlassButton>
+              <GlassButton accessibilityRole="button" disabled={Boolean(recordingPractice)} style={styles.noteSave} onPress={async () => {
+                if (!noteTalk || recordingPractice) return;
+                setRecordingPractice(noteTalk.id);
+                const timestamp = Date.now();
+                const saved = await updatePractice(state => {
+                  const current = currentMeritRound(state, timestamp);
+                  const base = current.round?.completedAt ? startMeritRound(state, timestamp, `round-${timestamp}`) : state;
+                  return recordMeritPractice(base, { id: `listen-${timestamp}-${noteTalk.id}`, category: 'viriya', kind: 'listening', detail: noteTalk.title, note: talkNote.trim(), recordedAt: timestamp, startRoundIfNeeded: true });
+                });
+                setRecordingPractice(null);
+                if (saved) setNoteTalk(null); else setTalkNoteError(true);
+              }}><Text style={styles.primaryText}>{language === 'my' ? 'သိမ်းမည်' : 'Save'}</Text></GlassButton>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+        {!keyboardVisible && <View style={styles.bottomNav} accessibilityRole="tablist" accessibilityElementsHidden={talkExpanded}
+          importantForAccessibility={talkExpanded ? 'no-hide-descendants' : 'auto'}>
           {([
-            ['today', t.todayTab, IconToday],
             ['journal', t.journal, IconJournal],
-            ['merit', merit.menu, IconLotus],
-            ['talks', talksLabel, IconTalks],
+            ['meditation', t.meditationTab, IconMeditation],
+            ['merit', merit.menu, null],
+            ['talks', t.talksTab, IconTalks],
+            ['books', language === 'my' ? 'ဓမ္မစာပေ' : 'Dhamma books', IconBooks],
           ] as const).map(([key, label, Icon]) => {
             const selected = tab === key;
             return <Pressable key={key} accessibilityRole="tab" accessibilityLabel={label}
               accessibilityState={{ selected }} onPress={() => setTab(key)}
-              style={[styles.bottomTab, selected && styles.bottomTabSelected]}>
-              <Icon size={20} color={selected ? colors.accentPrimary : colors.inkSecondary} />
+              style={[styles.bottomTab, key === 'merit' && styles.meritTab, selected && key !== 'merit' && styles.bottomTabSelected]}>
+              {Icon ? <Icon size={20} color={selected ? colors.accentPrimary : colors.inkSecondary} /> :
+                <View style={[styles.meritTabIcon, selected && styles.meritTabIconSelected]}>
+                  <Image source={require('./assets/splash-icon.png')} style={styles.meritTabImage} resizeMode="contain" accessible={false} />
+                </View>}
               <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.bottomTabLabel, selected && styles.selectedText]}>{label}</Text>
             </Pressable>;
           })}
-        </View>
+        </View>}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -570,8 +623,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderSubtle,
   },
-  todayTotalValue: { ...typography.caption, color: colors.accentPrimary, fontWeight: '700' },
+  todayTotalValue: { ...typography.h2, color: colors.accentPrimary, fontWeight: '700' },
   heading: { ...typography.h1, color: colors.inkPrimary, fontWeight: '700' },
+  meritIntro: { gap: spacing[2], paddingHorizontal: spacing[1] },
+  meritCaption: { textAlign: 'center' },
   practice: {
     backgroundColor: 'transparent',
     borderRadius: 0,
@@ -580,7 +635,11 @@ const styles = StyleSheet.create({
     padding: spacing[1],
     gap: spacing[4],
   },
+  timerSetup: { flexGrow: 1 },
+  timerStart: { marginTop: 'auto' },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  meritGuideHalf: { flexGrow: 1, flexBasis: '46%' },
+  meritGuideFull: { flexGrow: 1, flexBasis: '100%' },
   mode: {
     flexGrow: 0,
     flexBasis: '48%',
@@ -597,8 +656,9 @@ const styles = StyleSheet.create({
   practiceMode: { borderWidth: 1, borderColor: colors.borderControl, borderRadius: radii.md },
   practiceModeSelected: { borderColor: colors.accentPrimary },
   duration: {
-    flexGrow: 1,
-    minWidth: 74,
+    flexGrow: 0,
+    flexBasis: '30%',
+    minWidth: 0,
     minHeight: touchTargets.min,
     borderRadius: radii.pill,
     borderWidth: 0,
@@ -614,7 +674,7 @@ const styles = StyleSheet.create({
   selectedText: { color: colors.accentPrimary, fontWeight: '700' },
   clockFace: {
     alignSelf: 'center',
-    minWidth: 168, minHeight: 168, aspectRatio: 1,
+    width: '70%', maxWidth: 260, aspectRatio: 1,
     padding: spacing[2],
     borderRadius: 999,
     borderWidth: 1,
@@ -626,6 +686,8 @@ const styles = StyleSheet.create({
   },
   clock: {
     ...typography.displayTimer,
+    fontSize: 42,
+    lineHeight: 72,
     color: colors.inkPrimary,
     fontWeight: '300',
     fontVariant: ['tabular-nums'],
@@ -643,6 +705,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   practiceAction: { backgroundColor: colors.accentPrimary },
+  fullWidthAction: { alignSelf: 'stretch', width: '100%' },
   primaryText: { ...typography.body, color: colors.inkInverse, fontWeight: '700', textAlign: 'center' },
   dimmed: { opacity: 0.6 },
   feedback: { gap: spacing[2], alignItems: 'flex-start' },
@@ -653,22 +716,6 @@ const styles = StyleSheet.create({
     gap: spacing[1],
   },
   cardHeading: { ...typography.h3, fontWeight: '700', color: colors.inkPrimary, marginBottom: spacing[1] },
-  seed: {
-    ...typography.bodySmall,
-    width: '30%',
-    maxWidth: '30%',
-    minHeight: touchTargets.min,
-    justifyContent: 'center',
-    textAlign: 'center',
-    paddingHorizontal: spacing[2],
-    paddingVertical: spacing[2],
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    overflow: 'hidden',
-    backgroundColor: colors.bgSubtle,
-    color: colors.inkPrimary,
-  },
   note: {
     ...typography.body,
     minHeight: 72,
@@ -681,7 +728,20 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   meritField: { gap: spacing[2] },
+  multilineNote: { height: 144, minHeight: 0, maxHeight: 144 },
   singleLine: { minHeight: touchTargets.min, textAlignVertical: 'center' },
+  noteOverlay: { flex: 1, backgroundColor: colors.bgOverlay, justifyContent: 'center', padding: spacing[4] },
+  noteDialog: { backgroundColor: colors.bgSurface, borderRadius: radii.md, padding: spacing[4], gap: spacing[3] },
+  noteActions: { flexDirection: 'row', gap: spacing[2] },
+  noteCancel: { flex: 1, minWidth: 0, minHeight: touchTargets.min, alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
+  noteSave: { flex: 1, minWidth: 0, minHeight: touchTargets.min, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentPrimary, borderRadius: 24 },
+  meritSheetOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.bgOverlay },
+  meritSheetKeyboard: { flex: 1, justifyContent: 'flex-end' },
+  meritSheet: { gap: spacing[3], paddingHorizontal: spacing[4], paddingTop: spacing[2], paddingBottom: spacing[6], backgroundColor: colors.bgSurface, borderTopLeftRadius: radii.xl, borderTopRightRadius: radii.xl },
+  sheetHandle: { alignSelf: 'center', width: 38, height: 4, borderRadius: 2, backgroundColor: colors.borderControl },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[2] },
+  sheetLabel: { ...typography.bodySmall, color: colors.inkSecondary, fontWeight: '600' },
+  sheetChoice: { flexBasis: '46%', borderWidth: 1, borderColor: colors.borderSubtle, borderRadius: radii.md, backgroundColor: colors.bgCanvas },
   logEntry: { gap: spacing[1], borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingTop: spacing[3], alignItems: 'flex-start' },
   muted: { ...typography.caption, color: colors.inkMuted },
   errorText: { ...typography.bodySmall, color: colors.statusDanger },
@@ -693,9 +753,17 @@ const styles = StyleSheet.create({
     boxShadow: '0 3px 10px rgba(74,52,36,0.15), inset 0 1px 1px rgba(255,255,255,0.90)',
   },
   bottomTab: {
-    flex: 1, minHeight: touchTargets.nav, borderRadius: 32,
+    flex: 1, minWidth: 0, minHeight: touchTargets.nav, borderRadius: 32,
     alignItems: 'center', justifyContent: 'center', gap: 2,
   },
   bottomTabSelected: { backgroundColor: colors.bgTint },
-  bottomTabLabel: { ...typography.caption, color: colors.inkSecondary, fontWeight: '600', textAlign: 'center' },
+  meritTab: { marginTop: -20 },
+  meritTabIcon: {
+    width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderSubtle,
+    boxShadow: '0 3px 10px rgba(74,52,36,0.18)',
+  },
+  meritTabIconSelected: { borderColor: colors.accentPrimary, backgroundColor: colors.bgTint },
+  meritTabImage: { width: 50, height: 50 },
+  bottomTabLabel: { ...typography.caption, fontSize: 12, color: colors.inkSecondary, fontWeight: '600', textAlign: 'center' },
 });

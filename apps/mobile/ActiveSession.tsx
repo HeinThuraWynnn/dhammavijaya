@@ -1,8 +1,8 @@
 import GlassButton from './GlassButton';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Modal, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, KeyboardAvoidingView, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { colors, radii, remainingSeconds, sessionDurationMs, sessionMeritSeeds, sessionProgress, spacing, touchTargets, typography } from '@repo/shared';
+import { burmeseNumber, colors, radii, remainingSeconds, sessionDurationMs, sessionMeritSeeds, sessionProgress, spacing, touchTargets, typography } from '@repo/shared';
 import type { ActiveSession as ActiveSessionModel, LotusSeed, PracticeSession } from '@repo/shared';
 
 const RING_SIZE = 228;
@@ -14,6 +14,9 @@ export interface SessionLabels {
   sitting: string;
   walking: string;
   minute: string;
+  hour: string;
+  hours: string;
+  hourHalf: string;
   underMinute: string;
   stop: string;
   activeHint: string;
@@ -26,6 +29,7 @@ export interface SessionLabels {
   savedTitle: string;
   completedDuration: string;
   sessionType: string;
+  discussionNote: string;
   meritRecorded: string;
   returnToToday: string;
   viriya: string;
@@ -33,9 +37,19 @@ export interface SessionLabels {
   samadhi: string;
 }
 
-export function formatSessionMinutes(ms: number, labels: Pick<SessionLabels, 'minute' | 'underMinute'>) {
+export function formatSessionMinutes(ms: number, labels: Pick<SessionLabels, 'minute' | 'hour' | 'hours' | 'hourHalf' | 'underMinute'>) {
   if (ms < 60_000) return labels.underMinute;
-  return `${Math.floor(ms / 60_000)} ${labels.minute}`;
+  const minutes = Math.floor(ms / 60_000);
+  const num = (value: number) => labels.minute === 'မိနစ်' ? burmeseNumber(value) : String(value);
+  if (minutes === 90) return labels.minute === 'မိနစ်' ? `${num(1)} ${labels.hourHalf}` : labels.hourHalf;
+  if (minutes >= 60) {
+    const hours = Math.floor(minutes / 60);
+    const remainder = minutes % 60;
+    return remainder
+      ? `${num(hours)} ${hours === 1 ? labels.hour : labels.hours} ${num(remainder)} ${labels.minute}`
+      : `${num(hours)} ${hours === 1 ? labels.hour : labels.hours}`;
+  }
+  return `${num(minutes)} ${labels.minute}`;
 }
 
 export function ActiveSession({
@@ -49,7 +63,7 @@ export function ActiveSession({
   busy: boolean;
   labels: SessionLabels;
   onComplete: () => Promise<void>;
-  onConfirmStop: () => Promise<void>;
+  onConfirmStop: (discussionNote: string) => Promise<void>;
 }) {
   const [tick, setTick] = useState(() => ({
     seconds: remainingSeconds(session, Date.now()),
@@ -57,6 +71,7 @@ export function ActiveSession({
     elapsedMs: Math.max(0, Date.now() - session.startedAt),
   }));
   const [confirmVisible, setConfirmVisible] = useState(false);
+  const [discussionNote, setDiscussionNote] = useState('');
   const [reduceMotion, setReduceMotion] = useState(false);
   const completingRef = useRef(false);
   const onCompleteRef = useRef(onComplete);
@@ -143,20 +158,13 @@ export function ActiveSession({
           />
         </Svg>
         <View style={styles.ringCenter}>
-          <Text style={styles.clock}>{clock}</Text>
+          <Text style={styles.clock}>{labels.minute === 'မိနစ်' ? clock.replace(/[0-9]/g, digit => burmeseNumber(Number(digit))) : clock}</Text>
         </View>
       </View>
 
       <Text style={styles.hint}>{labels.activeHint}</Text>
 
-      <GlassButton
-        accessibilityRole="button"
-        disabled={busy}
-        onPress={() => setConfirmVisible(true)}
-        style={({ pressed }) => [styles.stopButton, (busy || pressed) && styles.dimmed]}
-      >
-        <Text style={styles.stopButtonText}>{labels.stop}</Text>
-      </GlassButton>
+      <GlassButton accessibilityRole="button" disabled={busy} onPress={() => setConfirmVisible(true)} style={styles.stopButton}><Text style={styles.stopButtonText}>{labels.stop}</Text></GlassButton>
 
       <Modal
         transparent
@@ -164,36 +172,29 @@ export function ActiveSession({
         animationType={reduceMotion ? 'none' : 'fade'}
         onRequestClose={() => setConfirmVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
           <View style={styles.modalCard} accessibilityViewIsModal>
             <Text accessibilityRole="header" style={styles.modalTitle}>{labels.stopConfirmTitle}</Text>
             <Text style={styles.modalBody}>{labels.stopConfirmBody}</Text>
             <Text style={styles.modalMeta}>
               {labels.elapsedSoFar}: {formatSessionMinutes(tick.elapsedMs, labels)}
             </Text>
+            <Text style={styles.discussionLabel}>{labels.discussionNote}</Text>
+            <TextInput accessibilityLabel={labels.discussionNote}
+              placeholder={labels.minute === 'မိနစ်' ? 'ဆွေးနွေးလိုသည်များ မှတ်သားရန် (မဖြည့်လည်းရသည်)' : 'Add a note to revisit in Dhamma discussion (optional)'}
+              placeholderTextColor={colors.inkMuted} multiline scrollEnabled maxLength={3000} value={discussionNote}
+              onChangeText={setDiscussionNote} style={styles.discussionInput} />
             <View style={styles.modalActions}>
-              <GlassButton
-                accessibilityRole="button"
-                disabled={busy}
-                onPress={() => setConfirmVisible(false)}
-                style={({ pressed }) => [styles.continueButton, styles.pairedAction, (busy || pressed) && styles.dimmed]}
-              >
-                <Text style={styles.continueButtonText}>{labels.continueMeditating}</Text>
-              </GlassButton>
-              <GlassButton
-                accessibilityRole="button"
-                disabled={busy}
+              <GlassButton accessibilityRole="button" disabled={busy} style={[styles.continueButton, styles.pairedAction]}
+                onPress={() => setConfirmVisible(false)}><Text style={styles.continueButtonText}>{labels.continueMeditating}</Text></GlassButton>
+              <GlassButton accessibilityRole="button" disabled={busy} style={[styles.confirmStopButton, styles.pairedAction]}
                 onPress={() => {
                   setConfirmVisible(false);
-                  void onConfirmStop();
-                }}
-                style={({ pressed }) => [styles.confirmStopButton, styles.pairedAction, (busy || pressed) && styles.dimmed]}
-              >
-                <Text style={styles.confirmStopButtonText}>{labels.endAndSave}</Text>
-              </GlassButton>
+                  void onConfirmStop(discussionNote.trim());
+                }}><Text style={styles.confirmStopButtonText}>{labels.endAndSave}</Text></GlassButton>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -235,7 +236,11 @@ export function CompletionCard({
           <Text style={styles.meritNoticeSeeds}>{seeds.map(seed => seedNames[seed] ?? seed).join(' · ')}</Text>
         </View>
       )}
-      <GlassButton accessibilityRole="button" onPress={onReturn} style={({ pressed }) => [styles.continueButton, pressed && styles.dimmed]}>
+      {session.note?.trim() ? <View style={styles.savedNote}>
+        <Text style={styles.discussionLabel}>{labels.discussionNote}</Text>
+        <Text selectable style={styles.savedNoteText}>{session.note}</Text>
+      </View> : null}
+      <GlassButton accessibilityRole="button" onPress={onReturn} style={[styles.continueButton, styles.fullWidthAction]}>
         <Text style={styles.continueButtonText}>{labels.returnToToday}</Text>
       </GlassButton>
     </View>
@@ -276,8 +281,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   clock: {
-    fontSize: 44,
-    lineHeight: 54,
+    fontSize: 38,
+    lineHeight: 68,
     color: colors.accentPrimary,
     fontWeight: '300',
     fontVariant: ['tabular-nums'],
@@ -286,7 +291,7 @@ const styles = StyleSheet.create({
   hint: { ...typography.caption, color: colors.inkMuted, textAlign: 'center' },
   stopButton: {
     marginTop: 'auto',
-    alignSelf: 'center',
+    alignSelf: 'stretch',
     minHeight: touchTargets.primary,
     paddingVertical: spacing[3],
     paddingHorizontal: spacing[4],
@@ -316,6 +321,8 @@ const styles = StyleSheet.create({
   modalTitle: { ...typography.h2, color: colors.inkPrimary, fontWeight: '700' },
   modalBody: { ...typography.bodySmall, color: colors.inkSecondary },
   modalMeta: { ...typography.bodySmall, color: colors.inkPrimary, fontWeight: '600' },
+  discussionLabel: { ...typography.bodySmall, color: colors.inkPrimary, fontWeight: '600' },
+  discussionInput: { height: 112, minHeight: 112, maxHeight: 112, padding: spacing[3], borderRadius: radii.md, borderWidth: 1, borderColor: colors.borderControl, backgroundColor: colors.bgCanvas, color: colors.inkPrimary, textAlignVertical: 'top' },
   modalActions: { flexDirection: 'row', gap: spacing[2], marginTop: spacing[2] },
   continueButton: {
     alignSelf: 'center',
@@ -341,6 +348,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pairedAction: { flex: 1, minWidth: 0, alignSelf: 'stretch', paddingHorizontal: spacing[2] },
+  fullWidthAction: { alignSelf: 'stretch', width: '100%' },
   confirmStopButtonText: { ...typography.body, color: colors.statusDanger, fontWeight: '600' },
   completionCard: {
     alignItems: 'stretch',
@@ -369,4 +377,6 @@ const styles = StyleSheet.create({
   },
   meritNoticeTitle: { ...typography.bodySmall, color: colors.accentLotusStrong, fontWeight: '600' },
   meritNoticeSeeds: { ...typography.caption, color: colors.inkSecondary },
+  savedNote: { gap: spacing[2], backgroundColor: colors.bgCanvas, borderWidth: 1, borderColor: colors.borderSubtle, borderRadius: radii.md, padding: spacing[3] },
+  savedNoteText: { ...typography.bodySmall, color: colors.inkSecondary },
 });
