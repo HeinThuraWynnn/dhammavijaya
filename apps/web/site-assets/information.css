@@ -10,6 +10,7 @@ h1, h2 { font-family: Georgia,serif; line-height: 1.4 }
 body:not(.landing-page) header, body:not(.landing-page) main, body:not(.landing-page) footer { width: min(100% - 2.5rem, 44rem); margin: auto }
 body:not(.landing-page) header { padding: 1.6rem 0; border-bottom: 1px solid #cfc7b5 }
 body:not(.landing-page) header a { display: inline-flex; gap: .8rem; align-items: center; text-decoration: none; font-weight: 650 }
+body:not(.landing-page) header .info-brand { display:inline-flex; gap:.8rem; align-items:center; font-weight:650 }
 body:not(.landing-page) header img { border-radius: 12px }
 body:not(.landing-page) main { padding: clamp(2rem, 7vw, 5rem) 0 }
 body:not(.landing-page) h1 { font-size: clamp(2.2rem, 6vw, 4rem); margin: 0 }
