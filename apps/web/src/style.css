@@ -625,6 +625,19 @@ form { display: grid; gap: var(--space-4); }
 .dedication-footer p[lang="my"] { line-height:1.65; }
 .footer-credit { color: var(--ink-muted); font-size: 0.85rem; margin-top: var(--space-3); }
 
+@media (min-width: 768px) {
+  main.dedication {
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    max-width:none;
+    min-height:0;
+    margin:0;
+    overflow:hidden;
+  }
+}
+
 /* Today & Setup */
 .today-header {
   display: flex;
