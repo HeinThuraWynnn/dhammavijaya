@@ -392,5 +392,14 @@ createRoot(document.getElementById('root')).render(<App />);
 
 if (import.meta.env.PROD && location.hostname !== 'appassets.androidplatform.net' && 'serviceWorker' in navigator) {
   const basePath = import.meta.env.BASE_URL;
-  navigator.serviceWorker.register(`${basePath}sw.js`, { scope: basePath }).catch((error) => console.error('Offline setup failed', error));
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let refreshing = false;
+  if (hadController) navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    location.reload();
+  }, { once: true });
+  navigator.serviceWorker.register(`${basePath}sw.js`, { scope: basePath, updateViaCache: 'none' })
+    .then(registration => registration.update())
+    .catch((error) => console.error('Offline setup failed', error));
 }
