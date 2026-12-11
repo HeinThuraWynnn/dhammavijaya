@@ -29,7 +29,7 @@ export function Talks({ my, onPreview, onRecord }) {
     {loading && <p role="status">{my ? 'ဖွင့်နေသည်…' : 'Loading…'}</p>}
     {!loading && !failed && !rows.length && <p>{my ? 'တရားတော် မရှိသေးပါ။' : 'No published talks yet.'}</p>}
     {failed && <button onClick={() => retry(attempt+1)}>{my ? 'စာရင်း ပြန်ဖွင့်ရန်' : 'Retry loading talks'}</button>}
-    <Dialog open={Boolean(noting)} onClose={() => setNoting(null)} title={my ? 'တရားနာမှတ်စု' : 'Listening note'} closeLabel={my ? 'ပိတ်မည်' : 'Close'}>
+    <Dialog className="listening-note-dialog" open={Boolean(noting)} onClose={() => setNoting(null)} title={my ? 'တရားနာမှတ်စု' : 'Listening note'} closeLabel={my ? 'ပိတ်မည်' : 'Close'}>
       <form onSubmit={async event => { event.preventDefault(); if (!noting) return; setRecording(noting.id); try { await onRecord?.(noting, note.trim()); setNoting(null); } finally { setRecording(null); } }}>
         <p>{noting?.title}</p>
         <label>{my ? 'မှတ်စု' : 'Note'}<textarea maxLength="3000" value={note} onChange={event => setNote(event.target.value)} placeholder={my ? 'မှတ်သားလိုသည်များ (မဖြည့်လည်းရသည်)' : 'Write a note (optional)'} /></label>
