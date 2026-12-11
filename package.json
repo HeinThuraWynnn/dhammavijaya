@@ -8,7 +8,7 @@
     "dev:mobile": "pnpm --filter @repo/mobile start",
     "build": "pnpm --filter @repo/web build",
     "preview": "pnpm --filter @repo/web preview",
-    "deploy:worker": "npx wrangler@4.90.0 deploy",
+    "deploy:worker": "WEB_BASE_PATH=/preview/ pnpm build && npx wrangler@4.90.0 deploy",
     "test": "node --test packages/shared/test/*.test.js apps/api/test/*.test.js",
     "typecheck": "pnpm -r typecheck",
     "build:mobile": "pnpm --filter @repo/mobile export"

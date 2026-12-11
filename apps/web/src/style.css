@@ -364,28 +364,68 @@ main[data-view="today"] .home-merit { display:none; }
 .book-download-error { margin:.25rem 0 0; color:var(--status-danger); font-size:.85rem; }
 
 @media (min-width: 768px) {
+  html, body, #root { width:100%; height:100%; min-height:100%; }
+  body { display:grid; place-items:center; overflow:hidden; background:#272621; }
+  #root {
+    position:relative;
+    width:min(100vw, 27rem);
+    height:min(56rem, calc(100dvh - 2rem));
+    min-height:min(35rem, calc(100dvh - 2rem));
+    overflow:hidden;
+    border:1px solid #8e897e;
+    border-radius:2.55rem;
+    background:var(--bg-canvas);
+    box-shadow:0 1.5rem 5rem #0007, 0 0 0 .45rem #171715;
+  }
+
+  .header {
+    position:absolute;
+    inset:0 0 auto;
+    z-index:12;
+    padding-top:.55rem;
+  }
+
+  .header-inner { padding-inline:1rem; }
+
   .primary-nav {
-    position: static;
-    display: flex;
-    flex-wrap: wrap;
-    max-width: 52rem;
-    margin: var(--space-5) auto 0;
-    padding: 0 clamp(1rem, 4vw, 2rem);
-    background: transparent;
-    border-top: 0;
-    gap: var(--space-2);
+    position:absolute;
+    inset:auto 0 0;
+    display:grid;
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    max-width:none;
+    margin:0;
+    padding:var(--space-2) .45rem max(var(--space-2),env(safe-area-inset-bottom));
+    background:var(--bg-surface);
+    border-top:1px solid var(--border-subtle);
+    gap:.15rem;
   }
 
   .primary-nav-btn {
     flex-direction: column;
-    min-block-size: 3.35rem;
-    padding: var(--space-1) var(--space-2);
-    font-size: 0.78rem;
-    border: 0;
+    min-block-size:3.35rem;
+    padding:var(--space-1) .1rem;
+    font-size:.72rem;
+    border:1px solid transparent;
     border-radius: var(--radius-md);
     background: transparent;
   }
   .primary-nav-btn[aria-current="page"] { background:var(--bg-tint); }
+
+  main {
+    position:absolute;
+    inset:4.65rem 0 5.15rem;
+    width:100%;
+    max-width:none;
+    height:auto;
+    margin:0;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    padding:var(--space-3) 1rem var(--space-5);
+    scrollbar-width:thin;
+  }
+
+  .talk-player-overlay { position:absolute; }
 }
 
 /* Main Layout */
