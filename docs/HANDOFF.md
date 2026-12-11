@@ -2,6 +2,14 @@
 
 Snapshot updated on 11 December 2026 (Asia/Bangkok). The Worker root serves the landing page; `/preview/` serves the Web app. User-facing Web PDF reading is restricted to published catalog items uploaded by an administrator. The project remains a development preview. Verification notes below are dated evidence; they do not imply a complete release acceptance.
 
+## Release and device update — 11 December 2026 (Asia/Bangkok)
+
+- Web: the Worker root serves the landing page and `/preview/` hosts the phone-frame web app. The combined web/mobile/shared changes were pushed as merge commit `8aaf91d` and deployed to Worker version `e782780d-7609-4c8d-811c-4c93bba2343b`. Web updates include the reader layout, talk player, menu icon, timer bell, and merit/journal flow refinements.
+- Mobile: account entry now links to About, Privacy policy, and Data deletion for signed-in and guest users (commit `84d967e`). Android and iOS production-channel updates were published for their matching fingerprint runtimes. The mobile app configuration explicitly requests the `beta` update channel, so production-channel publication alone does not update existing beta installs.
+- Android: the installable preview APK for `84d967e` is building on EAS; see [build status](https://expo.dev/accounts/thomazw/projects/dhamma-vijaya/builds/5a58e347-902a-4049-bd2c-c4bbc15cffe6). At the time of this note it was in progress; no APK download was yet confirmed. A separate production Android store build was queued. Check signing and version compatibility before distributing builds.
+- iOS: the existing `org.dhammavijaya.mobile` version `1.0.1 (3)` was launched on Thomaz’s connected iPhone 11 via CoreDevice. This confirms launch of the installed binary, not installation or verification of the latest changes. A new iOS production build could not start because Expo distribution credentials require interactive setup.
+- Verification: shared and mobile typechecks and Android/iOS Expo exports passed. The combined test suite passed 29 of 30 tests; the local admin integration test expected a published book without its PDF and received HTTP 409. Physical-device visual checks, timer bell playback, web mini-player continuity and OTA delivery remain unverified for this release.
+
 ## Worktree update — 11 December 2026 (Asia/Bangkok)
 
 The Expo mobile feature pass now includes a centered Merit home action, a calendar-based Journal with practice/Merit/lotus views and day/week/month/year filters, expandable notes, Burmese number/date formatting, and per-day lotus counts. Startup reconciliation repairs historical six-seed rounds, including a completed 11 December round that was previously saved without round associations. New Merit entries start a round automatically.
