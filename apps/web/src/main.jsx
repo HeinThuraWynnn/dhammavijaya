@@ -63,8 +63,6 @@ function App() {
   const channel = useRef(null);
   const t = copy[language];
   const active = state?.active;
-  const androidAppAssets = location.hostname === 'appassets.androidplatform.net';
-  const infoPath = (slug) => (androidAppAssets ? `/${slug}/index.html` : `/${slug}`);
 
   async function sync(update) {
     let recoveredSession = null;
@@ -384,13 +382,7 @@ function App() {
         )}
 
         {!distractionFree && (
-          <footer className="site-footer">
-            <nav aria-label={t.footerNav}>
-              <a href={infoPath('about')}>{t.about}</a>
-              <a href={infoPath('privacy')}>{t.privacyLink}</a>
-              <a href={infoPath('data-deletion')}>{t.dataDeletion}</a>
-            </nav>
-          </footer>
+          <footer className="site-footer"><span>{language === 'my' ? 'ဓမ္မဝိဇယ' : 'Dhamma Vijaya'}</span></footer>
         )}
       </main>
       {!distractionFree && talk && <FloatingPlayer key={talk.id} item={talk} close={() => setTalk(null)} my={language === 'my'} onNote={talk.noteAction} />}

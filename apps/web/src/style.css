@@ -1025,6 +1025,9 @@ main.is-distraction-free {
 .account-note { margin-top: var(--space-1); }
 .account-signed-in { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: center; }
 .account-signed-in button { min-block-size: 2.75rem; }
+.account-info-links { display:flex; flex-wrap:wrap; justify-content:center; gap:.45rem 1rem; margin-top:var(--space-4); padding-top:var(--space-3); border-top:1px solid var(--border-subtle); }
+.account-info-links a { color:var(--ink-muted); font-size:.82rem; text-decoration:none; }
+.account-info-links a:hover { color:var(--accent-primary); text-decoration:underline; }
 @media (max-width: 30rem) { .account-providers { flex-direction: column; } }
 
 .site-footer {
