@@ -1133,3 +1133,64 @@ main:has(.book-reader) { max-width:74rem; }
 .book-shelf .book-list li:first-child .book-entry { background:var(--bg-subtle); border-inline-start:3px solid var(--accent-primary); padding-inline:1rem; }
 .header-actions .language { background:transparent; border:0; padding-inline:.5rem; }
 .book-shelf button.resume-reading { display:grid; justify-content:start; width:100%; margin-block:.75rem; border:0; border-left:3px solid var(--accent-primary); border-radius:0; background:var(--bg-subtle); text-align:start; }
+
+/* The desktop preview is intentionally rendered in a phone-sized shell. Keep
+   its content paced for that shell instead of scaling vertical gaps to the
+   much taller desktop browser viewport. */
+@media (min-width: 768px) {
+  main:not(:has(.book-reader)) { padding-block:.55rem .9rem; }
+
+  .timer-setup { margin-top:.5rem; padding-block:.45rem; }
+  .timer-setup form { gap:.7rem; }
+  .timer-setup .clock { padding-block:.45rem 0; font-size:clamp(4.25rem, 13vw, 5.5rem); }
+  .timer-setup .duration-presets { gap:.35rem; }
+  .timer-setup .controls .primary { min-block-size:3rem; }
+  .timer-setup .practice-options { margin-top:.15rem; }
+
+  .merit { padding-block:.35rem; }
+  .merit-display { gap:.4rem; padding:0 0 .35rem; }
+  .merit-emblem { width:min(58vw, 14rem); }
+  .merit-guide { margin-block:.55rem; }
+  .merit-guide h2 { margin:.35rem 0 .55rem; }
+  .merit-guide > div { gap:.4rem; }
+  .merit-guide button { min-height:2.5rem; }
+  .merit-guide .merit-guide-meditation { min-height:2.8rem; }
+
+  .talks { gap:.55rem; margin-bottom:.6rem; }
+  .listening-entry-wrap { min-height:4.6rem; padding:.45rem 0; }
+  .listening-entry-copy strong { font-size:1rem; }
+  .talk-row-actions button { width:3.25rem; }
+
+  .book-shelf { gap:.55rem; }
+  .book-shelf button.resume-reading { margin-block:.35rem; }
+  .book-shelf input[type=search] { margin-block:.35rem; }
+  .book-count { margin-block:.35rem; }
+  .book-list { margin-block:.35rem; }
+  .mobile-book-grid { gap:.4rem; }
+  .mobile-book-card { grid-template-columns:3.6rem minmax(0,1fr) auto; gap:.45rem; padding:.45rem; }
+  .mobile-book-cover { width:3rem; height:3.75rem; padding:.35rem; }
+  .mobile-book-actions { gap:.2rem; }
+  .mobile-book-actions button { width:2.65rem; height:2.65rem; border-radius:.8rem; }
+
+  body:has(.book-reader) #root { display:flex; flex-direction:column; }
+  body:has(.book-reader) main { position:relative; inset:auto; flex:1; min-height:0; width:100%; padding:.55rem .65rem; overflow:hidden; }
+  main:has(.book-reader) { max-width:none; }
+  .book-reader { display:flex; flex-direction:column; height:100%; min-height:0; padding:.35rem; gap:.4rem; overflow:hidden; }
+  .reader-header { display:flex; align-items:center; gap:.6rem; min-height:2.8rem; padding-bottom:.35rem; border-bottom:1px solid var(--border-subtle); }
+  .book-reader .reader-back { flex:none; min-height:2.5rem; padding:.35rem .55rem; gap:.25rem; }
+  .reader-back span:first-child { font-size:1.5rem; line-height:1; }
+  .book-reader .reader-title { min-width:0; margin:0; overflow:hidden; font-size:1.05rem; text-overflow:ellipsis; white-space:nowrap; }
+  .reader-controls { display:flex; flex:none; align-items:center; justify-content:space-between; gap:.4rem; padding:.2rem 0 .45rem; border-bottom:1px solid var(--border-subtle); }
+  .reader-page-controls { display:flex; align-items:center; gap:.3rem; min-width:0; }
+  .book-reader .reader-stepper { width:2.4rem; min-width:2.4rem; min-height:2.4rem; padding:0; font-size:1.25rem; }
+  .reader-page-picker, .reader-zoom-control { display:flex; align-items:center; gap:.3rem; color:var(--ink-secondary); font-size:.82rem; white-space:nowrap; }
+  .reader-page-picker select, .reader-zoom-control select { min-height:2.4rem; max-width:5.5rem; padding:.25rem .4rem; }
+  .reader-page-total { color:var(--ink-muted); font-size:.82rem; white-space:nowrap; }
+  .reader-zoom-control { margin-left:auto; }
+  .pdf-stage { flex:1; min-height:0; width:100%; margin:0; padding:.4rem; border-radius:var(--radius-sm); background:var(--bg-canvas); overflow:auto; }
+  .pdf-stage canvas { max-width:100%; height:auto !important; }
+  .book-reader > p[role=status], .book-reader > p[role=alert] { flex:none; margin:.2rem 0; font-size:.85rem; }
+  .book-reader details { flex:none; max-height:35%; overflow:auto; padding:.35rem .15rem; border-top:1px solid var(--border-subtle); }
+  .book-reader details form { gap:.55rem; padding-top:.5rem; }
+  .book-reader details textarea { min-height:4rem; }
+}

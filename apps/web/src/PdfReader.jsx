@@ -98,15 +98,20 @@ export default function PdfReader({ book, my, close, saveReading }) {
   }
 
   return <section className="panel book-reader">
-    <button onClick={close}>{my ? 'စာအုပ်စင်သို့' : 'Back to books'}</button>
-    <h2 lang={/\p{Script=Myanmar}/u.test(book.title) ? "my" : undefined}>{book.title}</h2>
+    <header className="reader-header">
+      <button className="reader-back" onClick={close} aria-label={my ? 'စာအုပ်စင်သို့ ပြန်သွားရန်' : 'Back to books'}><span aria-hidden="true">‹</span><span>{my ? 'စာအုပ်စင်' : 'Books'}</span></button>
+      <h2 className="reader-title" lang={/\p{Script=Myanmar}/u.test(book.title) ? 'my' : undefined}>{book.title}</h2>
+    </header>
     {pdf && <div className="reader-controls">
-      <button aria-label={my ? 'ရှေ့စာမျက်နှာ' : 'Previous page'} disabled={page <= 1} onClick={() => setPage(p => p - 1)}>‹</button>
-      <label>{my ? 'စာမျက်နှာ' : 'Page'} <select value={page} onChange={e => setPage(Number(e.target.value))}>
+      <div className="reader-page-controls">
+        <button className="reader-stepper" aria-label={my ? 'ရှေ့စာမျက်နှာ' : 'Previous page'} disabled={page <= 1} onClick={() => setPage(p => p - 1)}>‹</button>
+        <label className="reader-page-picker"><span>{my ? 'စာမျက်နှာ' : 'Page'}</span><select aria-label={my ? 'စာမျက်နှာ ရွေးရန်' : 'Choose page'} value={page} onChange={e => setPage(Number(e.target.value))}>
         {Array.from({ length: pdf.numPages }, (_, i) => <option key={i}>{i+1}</option>)}
-      </select> / {pdf.numPages}</label>
-      <button aria-label={my ? 'နောက်စာမျက်နှာ' : 'Next page'} disabled={page >= pdf.numPages} onClick={() => setPage(p => p + 1)}>›</button>
-      <label>{my ? 'ချဲ့ရန်' : 'Zoom'} <select value={zoom} onChange={e => setZoom(Number(e.target.value))}>
+        </select></label>
+        <span className="reader-page-total">/ {pdf.numPages}</span>
+        <button className="reader-stepper" aria-label={my ? 'နောက်စာမျက်နှာ' : 'Next page'} disabled={page >= pdf.numPages} onClick={() => setPage(p => p + 1)}>›</button>
+      </div>
+      <label className="reader-zoom-control"><span>{my ? 'ချဲ့ရန်' : 'Zoom'}</span><select aria-label={my ? 'ချဲ့ကြည့်မှု ရွေးရန်' : 'Choose zoom'} value={zoom} onChange={e => setZoom(Number(e.target.value))}>
         {[1,1.5,2].map(z => <option key={z} value={z}>{z*100}%</option>)}</select></label>
     </div>}
     {error ? <p role="alert">{my ? 'PDF စာမျက်နှာ ဖွင့်မရပါ။' : 'Unable to open this PDF page.'}</p>
