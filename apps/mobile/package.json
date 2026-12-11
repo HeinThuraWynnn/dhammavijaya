@@ -1,14 +1,15 @@
 {
   "name": "@repo/mobile",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "main": "index.ts",
   "dependencies": {
+    "@react-native-community/netinfo": "12.0.1",
     "@repo/shared": "workspace:*",
     "expo": "~58.1.0",
+    "expo-application": "~58.1.2",
     "expo-asset": "~58.0.21",
     "expo-crypto": "~58.0.9",
     "expo-file-system": "~58.0.15",
-    "@react-native-community/netinfo": "12.0.1",
     "expo-secure-store": "~58.0.3",
     "expo-splash-screen": "~58.0.15",
     "expo-sqlite": "~58.0.18",
@@ -34,6 +35,9 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "ios:device": "expo run:ios --device",
+    "update:beta": "npx eas-cli@latest update --channel beta --environment preview",
+    "update:production": "npx eas-cli@latest update --channel production --environment production",
+    "build:share-apk": "npx eas-cli@latest build --platform android --profile preview",
     "typecheck": "tsc --noEmit",
     "export": "expo export --platform android --platform ios",
     "lint": "eslint ."

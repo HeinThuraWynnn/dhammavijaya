@@ -1,38 +1,50 @@
 # Android beta handoff
 
-Updated 2 December 2026 (Asia/Bangkok). This is an internal Expo Android beta, not a public release.
+Updated 11 December 2026 (Asia/Bangkok). This is a sideloadable internal beta build.
 
 ## Current APK
 
-- File: `artifacts/Dhamma-Vijaya-1.0.0-beta.apk`
-- Package/version: `org.dhammavijaya.mobile`, version `1.0.0` (Android version code `2`)
-- Distribution: locally signed APK, installable by sideloading
-- SHA-256: `128bae62c69c0baad15058671a8c033bf56add4ea537d674e7f9051b1ce48c08`
+- File: [Dhamma-Vijaya-1.0.1-beta.apk](../artifacts/Dhamma-Vijaya-1.0.1-beta.apk)
+- Package and version: `org.dhammavijaya.mobile`, version `1.0.1`, Android version code `3`
+- Distribution: locally signed APK for direct installation
+- SHA-256: `3355fd68d2d870a4b9745b2888a14cbdb5de13aedbf83d5168ca7022afc4037d`
 
-APK files are ignored by Git (`/artifacts/*.apk`); the APK is a local build artifact and is not included in repository commits.
+APK files are ignored by Git at `/artifacts/*.apk`. The Git commit contains source and release documentation.
 
 ## Included changes
 
-- The native splash uses the Dhamma Vijaya emblem from `apps/web/site-assets/icon-192.png`, contained at 120 px on the `#FAF8F2` background. The Android adaptive launcher icon uses the supplied emblem artwork.
-- Expo Android and account-entry screens use `react-native-safe-area-context`. The app now lays out around the status and navigation bar insets, including gesture navigation.
-- Sitting and walking choices are outlined as separate selectable controls. The Burmese walking label is `စင်္ကြံတရား`; the English label is “Walking meditation.”
-- `expo-updates` is configured with the EAS project, fingerprint runtime version and `beta` request header. At app startup, the app checks for an update, downloads an available update and reloads into it. If the update service is unavailable, the embedded app continues to open.
+- Updated meditation preset sizing so Burmese one-hour, one-and-a-half-hour and two-hour labels fit on Android.
+- Split the English Books navigation label onto a second line under Dhamma.
+- Tracks the app version and native build numbers in `apps/mobile/app.json`.
+- Configures Expo Updates for fingerprint runtime compatibility and the EAS `beta` channel.
+- Adds a Worker mobile update-policy endpoint and a non-dismissible minimum-version screen. Set a platform minimum and public HTTPS download page before enabling it.
+- Keeps the updated Journal, Merit, book and Dhamma UX available in the native app.
 
-## OTA release status
+## OTA updates
 
-The APK is wired to the EAS `beta` channel, but no new OTA bundle was published with this handoff. To deliver a JavaScript update, publish it to the matching project and channel after checking that its native runtime fingerprint is compatible. The previous attempt to upload an update bundle was rejected by automatic approval review because it would send project source to Expo. Until publishing is authorized and completed, newly installed APKs continue to use their embedded bundle.
+The app checks for compatible beta updates when it launches, downloads them, and reloads into the update. Native changes require a new APK. No OTA update has been published in this handoff.
 
-Native changes (splash assets/configuration, new native dependencies, safe-area behavior, Android permissions or other native modules) require another APK build; OTA updates only replace compatible app bundles/assets.
+Publish a reviewed beta bundle with:
 
-## Verification recorded
+```sh
+pnpm --filter @repo/mobile run update:beta --message "Describe the beta change"
+```
 
-- Expo typecheck and mobile lint passed after the final changes.
-- `:app:assembleRelease` completed successfully; APK v2 signature verified.
-- The APK installed on the Android emulator. The branded splash, practice screen, outlined walking selection and bottom tab placement above the gesture navigation area were visually checked.
-- The emulator had no network access, so OTA download and reload could not be exercised. No production-device matrix or OAuth flow was checked as part of this beta build.
+The app is configured for the EAS `beta` channel. A production EAS profile uses its own `production` channel. Fingerprint runtime versions prevent JavaScript bundles from applying to incompatible native binaries. See [mobile release instructions](MOBILE_RELEASES.md).
 
-## Build configuration
+## Force update
 
-`apps/mobile/app.json` owns the native splash, update URL, runtime policy and Android version code. `apps/mobile/eas.json` defines an internal APK on the `beta` channel. The generated `apps/mobile/android` directory is local build output and is ignored by Git.
+The app blocks use below the configured minimum only when the update-policy endpoint returns a public HTTPS URL. The default update URLs are blank, so the gate remains off. The endpoint has passed a Wrangler dry-run but is not deployed to Cloudflare. Wrangler has no authenticated Cloudflare session in this workspace.
 
-The recorded APK was built locally with the installed Android SDK and Java 17 toolchain. Release minification was disabled in the generated local `android/gradle.properties` after the previous release build failed in R8 without a diagnostic. That generated-file workaround is not committed, so verify release minification behavior before relying on another clean local or hosted build.
+Configure `MOBILE_MIN_VERSION_ANDROID` and `MOBILE_UPDATE_URL_ANDROID` in `wrangler.jsonc` or the Cloudflare Worker dashboard, then run `pnpm run deploy:worker` from an authenticated workspace.
+
+## Verification
+
+- Mobile TypeScript check and ESLint passed.
+- Worker bundle and mobile update-policy variables passed `wrangler deploy --dry-run`.
+- `:app:assembleRelease` completed successfully. APK v2 signature verification passed.
+- The new APK certificate matches the previous beta certificate, so it upgrades an existing beta installation without removing its app data.
+- The APK installed and launched on the Medium Phone Android emulator.
+- iOS Release version `1.0.1 (3)` built and installed on Thomaz’s iPhone. The app launched successfully; Thomaz confirmed iOS is working.
+
+The local release build uses the machine's Android debug signing identity and disables release minification for this build because the generated default R8 configuration previously failed without a diagnostic. This APK supports sideload sharing and is not a Play Store artifact.

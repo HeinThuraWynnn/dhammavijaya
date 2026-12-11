@@ -1,4 +1,7 @@
 {
+  "cli": {
+    "appVersionSource": "local"
+  },
   "build": {
     "ios-preview": {
       "distribution": "internal",
@@ -12,6 +15,10 @@
       },
       "channel": "beta",
       "environment": "preview"
+    },
+    "production": {
+      "channel": "production",
+      "environment": "production"
     }
   }
 }

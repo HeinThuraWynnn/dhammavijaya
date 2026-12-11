@@ -1,6 +1,6 @@
 # Dhamma Vijaya project handoff
 
-Snapshot taken on 2 December 2026 (Asia/Bangkok), after deployment of the public landing page and Web preview route. The Worker root serves the landing page; `/preview/` serves the Web app. User-facing Web PDF reading is restricted to published catalog items uploaded by an administrator. The project remains a development preview. Verification notes below are dated evidence; they do not imply a complete release acceptance.
+Snapshot updated on 11 December 2026 (Asia/Bangkok). The Worker root serves the landing page; `/preview/` serves the Web app. User-facing Web PDF reading is restricted to published catalog items uploaded by an administrator. The project remains a development preview. Verification notes below are dated evidence; they do not imply a complete release acceptance.
 
 ## Worktree update — 11 December 2026 (Asia/Bangkok)
 
@@ -8,7 +8,7 @@ The Expo mobile feature pass now includes a centered Merit home action, a calend
 
 Meditation setup uses an enlarged clock, lower primary action, and aligned duration presets through 2 hours. Precept and offering forms open as bottom sheets. An optional `တရားဆွေးနွေးရန်` note can be added when ending a session; it appears on the saved-session card and expands in Practice Journal history. Talk rows/player notes, book/PDF controls, skeleton loading and offline-download progress were also refined.
 
-Verification on 11 December: shared Merit-round regressions passed 6/6, mobile typecheck and lint passed, and fresh iOS Release and Android debug builds installed and launched on Thomaz’s iPhone and the Medium Phone emulator. Android visual smoke checks inspected the Merit bottom sheet and timer presets. These checks cover the implemented Expo slice; they do not close the broader Web/PWA viewport, accessibility or editorial review matrix. The feature work is being committed on `feat/mobile-ux-improvements`.
+Verification on 11 December: shared Merit-round regressions passed 6/6, mobile typecheck and lint passed, and iOS Release and Android release builds were made from version `1.0.1` (iOS build `3`, Android code `3`). The new APK details are in the [Android beta handoff](ANDROID_BETA.md). Android visual checks confirmed the Burmese timer presets and two-line English `Dhamma / Books` tab; iOS was installed, launched and confirmed working by Thomaz. The [mobile release guide](MOBILE_RELEASES.md) records OTA and minimum-version policy setup. The Worker bundle passed dry-run; Cloudflare deployment and Expo OTA publishing have not been performed. The broader Web/PWA viewport, accessibility and editorial review matrix remains open.
 
 ## Worktree update — 4 December 2026 (Asia/Bangkok)
 

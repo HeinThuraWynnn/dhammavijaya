@@ -8,7 +8,7 @@ The [product principles and delivery direction](docs/PRODUCT_PRINCIPLES.md) capt
 
 ## Project status
 
-Start with the [2 December 2026 project handoff](docs/HANDOFF.md) for the current worktree, verified features, device evidence and remaining release decisions. The product preview spans web/PWA, Android WebView and Expo mobile; public launch readiness is still gated on editorial, account-provider and release-owner decisions.
+Start with the [11 December 2026 project handoff](docs/HANDOFF.md) for the current worktree, verified features, device evidence and remaining release decisions. The product preview spans web/PWA, Android WebView and Expo mobile; public launch readiness is still gated on editorial, account-provider and release-owner decisions. Mobile versioning, OTA channels and the force-update policy are described in [mobile release instructions](docs/MOBILE_RELEASES.md).
 
 ## AGD Phase 00
 

@@ -2,12 +2,13 @@
   "expo": {
     "name": "Dhamma Vijaya",
     "slug": "dhamma-vijaya",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
+      "buildNumber": "3",
       "bundleIdentifier": "org.dhammavijaya.mobile"
     },
     "android": {
@@ -19,7 +20,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "org.dhammavijaya.mobile",
-      "versionCode": 2
+      "versionCode": 3
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -54,6 +55,7 @@
     "owner": "thomazw",
     "updates": {
       "url": "https://u.expo.dev/0e835220-e239-4872-a2b1-f99fccb0b980",
+      "checkAutomatically": "ON_LOAD",
       "requestHeaders": {
         "expo-channel-name": "beta"
       }

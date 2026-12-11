@@ -6,20 +6,21 @@ import DhammaSearch from './DhammaSearch.jsx';
 import FacebookAccount from './FacebookAccount.jsx';
 import JournalView from './JournalView.jsx';
 import { ActiveMeditation, PracticeCompletion } from './PracticeSession.jsx';
-import { IconDhamma, IconJournal, IconLotus, IconToday } from './Icons.jsx';
+import { IconDhamma, IconJournal, IconLotus, IconSitting, IconTalks } from './Icons.jsx';
 import { OfflineBanner, SegmentedControl } from './ui.jsx';
 import { copy } from './copy.js';
 import { burmeseNumber, currentMeritRound, finish, localDay, meritActions, meritCategories, recordMeritPractice, recordQualifyingTimerPractice, startMeritRound, reconcile, todayTotalMs } from '@repo/shared';
 import { updatePractice } from './storage.js';
 import './style.css';
 
-const durations = [5, 10, 15, 20, 30, 45, 60];
+const durations = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 const appAsset = (path) => `${import.meta.env.BASE_URL}${path}`;
 const navTabs = [
-  { id: 'today', Icon: IconToday },
-  { id: 'lotus', Icon: IconLotus },
-  { id: 'dhamma', Icon: IconDhamma },
-  { id: 'journal', Icon: IconJournal },
+  { id: 'journal', view: 'journal', Icon: IconJournal },
+  { id: 'meditation', view: 'today', Icon: IconSitting },
+  { id: 'merit', view: 'lotus', Icon: IconLotus, featured: true },
+  { id: 'talks', view: 'dhamma', section: 'talks', Icon: IconTalks },
+  { id: 'books', view: 'dhamma', section: 'books', Icon: IconDhamma },
 ];
 
 function ring(audio) {
@@ -46,7 +47,7 @@ function App() {
   const [language, setLanguage] = useState('my');
   const [talk, setTalk] = useState(null);
   const [accountOpen,setAccountOpen] = useState(() => new URLSearchParams(location.search).has('login'));
-  const [view, setView] = useState('today');
+  const [view, setView] = useState('lotus');
   const [meritActivity, setMeritActivity] = useState('precepts');
   const [librarySection, setLibrarySection] = useState('books');
   const [kind, setKind] = useState('sitting');
@@ -201,7 +202,12 @@ function App() {
     : language === 'my' ? `${myOrdinals[0]}အကြော့ · ${burmeseNumber(round?.count ?? 0)}/၆` : `Round 1 · ${round?.count ?? 0}/6`;
   const locale = language === 'my' ? 'my-MM' : 'en';
   const number = new Intl.NumberFormat(locale);
-  const setupTime = `${String(duration).padStart(2, '0')}:00`;
+  const setupTime = `${String(Math.floor(duration / 60)).padStart(2, '0')}:${String(duration % 60).padStart(2, '0')}`;
+  const durationLabel = value => {
+    if (value < 60) return `${number.format(value)} ${t.minutes}`;
+    if (value === 90) return language === 'my' ? `${number.format(1)} နာရီခွဲ` : '1.5 hours';
+    return `${number.format(value / 60)} ${language === 'my' ? 'နာရီ' : value === 60 ? 'hour' : 'hours'}`;
+  };
   const distractionFree = Boolean(active) && view === 'today';
 
   if (showDedication) {
@@ -225,7 +231,7 @@ function App() {
     );
   }
 
-  const tabLabels = { today: t.today, lotus: t.merit, dhamma: t.dhamma, journal: t.journal };
+  const tabLabels = { journal: t.journal, meditation: t.today, merit: t.merit, talks: language === 'my' ? 'တရားနာ' : 'Talks', books: language === 'my' ? 'ဓမ္မစာပေ' : 'Dhamma Books' };
   const optionsSummary = [
     bell ? t.bellOn : t.bellOff,
   ].filter(Boolean).join(' · ');
@@ -254,21 +260,21 @@ function App() {
       </header>
       {!distractionFree && (
         <nav className="primary-nav" aria-label={t.primaryNav}>
-          {navTabs.map(({ id, Icon }) => (
+          {navTabs.map(({ id, view: targetView, section, Icon, featured }) => (
             <button
               key={id}
               type="button"
-              className="primary-nav-btn"
-              aria-current={view === id ? 'page' : undefined}
-              onClick={() => setView(id)}
+              className={`primary-nav-btn${featured ? ' is-featured' : ''}`}
+              aria-current={view === targetView && (!section || librarySection === section) ? 'page' : undefined}
+              onClick={() => { if (section) setLibrarySection(section); setView(targetView); }}
             >
-              <Icon size={20} />
+              {featured ? <img src={appAsset('icon-192.png')} alt="" /> : <Icon size={20} />}
               <span>{tabLabels[id]}</span>
             </button>
           ))}
         </nav>
       )}
-      <main id="main-content" tabIndex={-1} className={distractionFree ? 'is-distraction-free' : undefined}>
+      <main id="main-content" tabIndex={-1} data-view={view} className={distractionFree ? 'is-distraction-free' : undefined}>
         {!distractionFree && <OfflineBanner my={language === 'my'} />}
         {!distractionFree && accountOpen && <FacebookAccount my={language === 'my'} />}
         {error && <div className="error"><p role="alert">{t.error}</p><button type="button" onClick={() => void sync()}>{t.retry}</button></div>}
@@ -334,11 +340,10 @@ function App() {
 
                   <div className="clock" aria-label={t.countdown}>{setupTime}</div>
 
-                  <label className="practice-duration">{t.duration}
-                    <select disabled={!state || busy} value={duration} onChange={event => setDuration(Number(event.target.value))}>
-                      {durations.map(value => <option key={value} value={value}>{number.format(value)} {t.minutes}</option>)}
-                    </select>
-                  </label>
+                  <fieldset className="duration-presets">
+                    <legend>{t.duration}</legend>
+                    {durations.map(value => <button key={value} type="button" className={`preset-pill${duration === value ? ' is-selected' : ''}`} aria-pressed={duration === value} disabled={!state || busy} onClick={() => setDuration(value)}>{durationLabel(value)}</button>)}
+                  </fieldset>
 
                   <div className="controls">
                     <button className="primary btn-practice" type="submit" disabled={!state || busy || error}>
@@ -364,7 +369,7 @@ function App() {
               </section>
           </>
         ) : view === 'lotus' ? (
-          state && <Lotus state={state} language={language} save={saveMerit} initialActivity={meritActivity} />
+          state && <Lotus state={state} language={language} save={saveMerit} initialActivity={meritActivity} onNavigate={(target, section) => { if (section) setLibrarySection(section); setView(target); }} />
         ) : view === 'dhamma' ? (
           <DhammaSearch key={librarySection} initialSection={librarySection} onPreview={setTalk} t={t} my={language === 'my'} saveReading={saveMerit} onRecordListening={async row => {
             const now = Date.now();

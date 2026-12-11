@@ -8,7 +8,13 @@
     "ADMIN_GOOGLE_EMAIL": "dhammavijaya.app@gmail.com",
     "FACEBOOK_APP_ID": "1721488932890103",
     "FACEBOOK_AUTH_ORIGIN": "https://dhammavijaya.dhammavijaya.workers.dev",
-    "FACEBOOK_GRAPH_VERSION": "v27.0"
+    "FACEBOOK_GRAPH_VERSION": "v27.0",
+    "MOBILE_MIN_VERSION_ANDROID": "1.0.1",
+    "MOBILE_MIN_VERSION_IOS": "1.0.1",
+    "MOBILE_UPDATE_URL_ANDROID": "",
+    "MOBILE_UPDATE_URL_IOS": "",
+    "MOBILE_UPDATE_MESSAGE_MY": "ဆက်လက်အသုံးပြုရန် အက်ပ်ကို အပ်ဒိတ်လုပ်ပါ။",
+    "MOBILE_UPDATE_MESSAGE_EN": "Update the app to continue."
   },
   "assets": {
     "directory": "./apps/web/dist",

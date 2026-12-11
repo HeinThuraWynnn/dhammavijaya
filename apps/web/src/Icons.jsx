@@ -93,6 +93,10 @@ export function IconWalking(props) {
   );
 }
 
+export function IconTalks(props) {
+  return <Svg {...props}><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z" /><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v15h5.5a2.5 2.5 0 0 1 2.5 2.5v-15Z" /><path d="M7 7h2M7 10h2M15 7h2M15 10h2" /></Svg>;
+}
+
 export function IconOffline(props) {
   return (
     <Svg {...props}>

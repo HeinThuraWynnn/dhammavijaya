@@ -2,9 +2,10 @@ import GlassButton from './GlassButton';
 import LanguageToggle, { type Language } from './LanguageToggle';
 import AccountEntry from './AccountEntry';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AppState, Image, Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AppState, Image, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import * as Application from 'expo-application';
 import { burmeseNumber, colors, createCatalogClient, currentMeritRound, finish, hostedApiOrigin, localDay, lotusRecord, radii, recordMeritPractice, recordQualifyingTimerPractice, reconcile, reconcileMeritRounds, seedKeys, spacing, startMeritRound, touchTargets, typography } from '@repo/shared';
 import type { PracticeSession, PracticeState, PracticeUpdate, Catalogs } from '@repo/shared';
 import { ActiveSession, CompletionCard } from './ActiveSession';
@@ -51,6 +52,18 @@ const modes = ['sitting', 'walking'] as const;
 type Mode = (typeof modes)[number];
 type MeritSheet = 'precepts' | 'offering' | null;
 type CatalogResult<T> = { items: T; offline: boolean } | 'unavailable';
+type UpdatePolicy = { minimumVersion: string; updateUrl: string; messageMy?: string; messageEn?: string };
+
+function compareVersions(left: string, right: string) {
+  const parts = (value: string) => (value.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+  const a = parts(left);
+  const b = parts(right);
+  for (let index = 0; index < 3; index++) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
 
 const labels = {
   my: {
@@ -101,10 +114,47 @@ const labels = {
 
 export default function App() {
   const [language, setLanguage] = useState<Language>('my');
+  const [requiredUpdate, setRequiredUpdate] = useState<UpdatePolicy | null>(null);
+
+  useEffect(() => {
+    if (__DEV__ || (Platform.OS !== 'android' && Platform.OS !== 'ios')) return;
+    let active = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    void fetch(`${origin}/api/v1/mobile/update-policy?platform=${Platform.OS}`, { signal: controller.signal })
+      .then(response => response.ok ? response.json() as Promise<UpdatePolicy> : null)
+      .then(policy => {
+        if (!active || !policy || typeof policy.minimumVersion !== 'string' || typeof policy.updateUrl !== 'string') return;
+        const currentVersion = Application.nativeApplicationVersion ?? '0.0.0';
+        if (compareVersions(currentVersion, policy.minimumVersion) >= 0 || !policy.updateUrl) return;
+        const updateUrl = new URL(policy.updateUrl);
+        if (updateUrl.protocol !== 'https:') return;
+        setRequiredUpdate(policy);
+      })
+      .catch(() => {})
+      .finally(() => clearTimeout(timeout));
+    return () => { active = false; controller.abort(); clearTimeout(timeout); };
+  }, []);
+
   return <SafeAreaProvider>
     <AccountEntry origin={origin} language={language} setLanguage={setLanguage}>{(account, openAccount) => (
       <PracticeApp key={account?.id ?? 'guest'} accountId={account?.id} openAccount={openAccount} language={language} setLanguage={setLanguage} />
     )}</AccountEntry>
+    {requiredUpdate && <Modal transparent visible animationType="fade" onRequestClose={() => {}}>
+      <View style={styles.forceUpdateOverlay}>
+        <View style={styles.forceUpdateCard}>
+          <Text style={styles.cardHeading}>{language === 'my' ? 'အပ်ဒိတ်လုပ်ရန် လိုအပ်ပါသည်' : 'Update required'}</Text>
+          <Text style={styles.forceUpdateMessage}>{language === 'my'
+            ? requiredUpdate.messageMy || 'ဆက်လက်အသုံးပြုရန် အက်ပ်ကို အပ်ဒိတ်လုပ်ပါ။'
+            : requiredUpdate.messageEn || 'Update the app to continue.'}</Text>
+          <Text style={styles.forceUpdateVersion}>{Application.nativeApplicationVersion ?? '0.0.0'} → {requiredUpdate.minimumVersion}</Text>
+          <GlassButton accessibilityRole="button" style={[styles.primary, styles.fullWidthAction]}
+            onPress={() => { void Linking.openURL(requiredUpdate.updateUrl).catch(() => {}); }}>
+            <Text style={styles.primaryText}>{language === 'my' ? 'အပ်ဒိတ်လုပ်မည်' : 'Update now'}</Text>
+          </GlassButton>
+        </View>
+      </View>
+    </Modal>}
   </SafeAreaProvider>;
 }
 
@@ -490,7 +540,8 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
                   <GlassButton key={value} accessibilityRole="button" accessibilityLabel={durationLabel(value)}
                     accessibilityState={{ selected: duration === value }} onPress={() => setDuration(value)}
                     style={[styles.duration, duration === value && styles.selected]}>
-                    <Text style={[styles.option, duration === value && styles.selectedText]}>{durationLabel(value)}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}
+                      style={[styles.option, styles.durationOption, duration === value && styles.selectedText]}>{durationLabel(value)}</Text>
                   </GlassButton>
                 ))}
               </View>
@@ -546,17 +597,19 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
             ['meditation', t.meditationTab, IconMeditation],
             ['merit', merit.menu, null],
             ['talks', t.talksTab, IconTalks],
-            ['books', language === 'my' ? 'ဓမ္မစာပေ' : 'Dhamma books', IconBooks],
+            ['books', language === 'my' ? 'ဓမ္မစာပေ' : 'Dhamma\nBooks', IconBooks],
           ] as const).map(([key, label, Icon]) => {
             const selected = tab === key;
-            return <Pressable key={key} accessibilityRole="tab" accessibilityLabel={label}
+            const twoLineLabel = label.includes('\n');
+            return <Pressable key={key} accessibilityRole="tab" accessibilityLabel={label.replace('\n', ' ')}
               accessibilityState={{ selected }} onPress={() => setTab(key)}
               style={[styles.bottomTab, key === 'merit' && styles.meritTab, selected && key !== 'merit' && styles.bottomTabSelected]}>
               {Icon ? <Icon size={20} color={selected ? colors.accentPrimary : colors.inkSecondary} /> :
                 <View style={[styles.meritTabIcon, selected && styles.meritTabIconSelected]}>
                   <Image source={require('./assets/splash-icon.png')} style={styles.meritTabImage} resizeMode="contain" accessible={false} />
                 </View>}
-              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.bottomTabLabel, selected && styles.selectedText]}>{label}</Text>
+              <Text numberOfLines={twoLineLabel ? 2 : 1} adjustsFontSizeToFit
+                style={[styles.bottomTabLabel, twoLineLabel && styles.bottomTabBooksLabel, selected && styles.selectedText]}>{label}</Text>
             </Pressable>;
           })}
         </View>}
@@ -665,10 +718,11 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: spacing[3],
+    paddingHorizontal: spacing[1],
     paddingVertical: spacing[2],
     backgroundColor: 'transparent',
   },
+  durationOption: { width: '100%', fontSize: 13, textAlign: 'center' },
   selected: { backgroundColor: colors.bgTint, borderWidth: 0, borderColor: 'transparent' },
   option: { ...typography.bodySmall, color: colors.inkPrimary, textAlign: 'center' },
   selectedText: { color: colors.accentPrimary, fontWeight: '700' },
@@ -745,6 +799,10 @@ const styles = StyleSheet.create({
   logEntry: { gap: spacing[1], borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingTop: spacing[3], alignItems: 'flex-start' },
   muted: { ...typography.caption, color: colors.inkMuted },
   errorText: { ...typography.bodySmall, color: colors.statusDanger },
+  forceUpdateOverlay: { flex: 1, justifyContent: 'center', padding: spacing[4], backgroundColor: colors.bgOverlay },
+  forceUpdateCard: { gap: spacing[3], padding: spacing[4], borderRadius: radii.xl, backgroundColor: colors.bgSurface },
+  forceUpdateMessage: { ...typography.bodySmall, color: colors.inkSecondary },
+  forceUpdateVersion: { ...typography.caption, color: colors.inkMuted },
   bottomNav: {
     flexDirection: 'row',
     marginHorizontal: spacing[3], marginVertical: spacing[2], padding: 4,
@@ -766,4 +824,5 @@ const styles = StyleSheet.create({
   meritTabIconSelected: { borderColor: colors.accentPrimary, backgroundColor: colors.bgTint },
   meritTabImage: { width: 50, height: 50 },
   bottomTabLabel: { ...typography.caption, fontSize: 12, color: colors.inkSecondary, fontWeight: '600', textAlign: 'center' },
+  bottomTabBooksLabel: { lineHeight: 14 },
 });

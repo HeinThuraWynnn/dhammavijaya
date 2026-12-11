@@ -32,6 +32,19 @@ export default {
     }
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (!['GET','HEAD'].includes(request.method)) return new Response(null, {status:405, headers});
+    if (path === '/api/v1/mobile/update-policy') {
+      const platform = url.searchParams.get('platform');
+      if (platform !== 'android' && platform !== 'ios') {
+        return Response.json({ error: 'platform must be android or ios' }, { status: 400, headers });
+      }
+      const suffix = platform.toUpperCase();
+      return Response.json({
+        minimumVersion: env[`MOBILE_MIN_VERSION_${suffix}`] || '0.0.0',
+        updateUrl: env[`MOBILE_UPDATE_URL_${suffix}`] || '',
+        messageMy: env.MOBILE_UPDATE_MESSAGE_MY || '',
+        messageEn: env.MOBILE_UPDATE_MESSAGE_EN || '',
+      }, { headers });
+    }
     if (path === '/api/v1/youtube') {
       const {results} = await env.DB.prepare("SELECT id,kind,youtube_id,title FROM youtube_sources WHERE status='published' ORDER BY position,id").all();
       return Response.json(results, {headers});

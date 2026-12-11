@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { localDay, lotusRecord, seedKeys, meritActions, recordMeritPractice } from '@repo/shared';
 import { drawCard } from './lotusCard.js';
+import { Dialog } from './ui.jsx';
 
 const appAsset = (path) => `${import.meta.env.BASE_URL}${path}`;
 
@@ -9,7 +10,7 @@ const names = {
   en: ['Sīla', 'Paññā', 'Saddhā', 'Vīriya', 'Sati', 'Samādhi'],
 };
 
-export default function Lotus({ state, save, language, initialActivity = 'precepts' }) {
+export default function Lotus({ state, save, language, initialActivity = 'precepts', onNavigate }) {
   const my = language === 'my';
   const label = (mm, en) => my ? mm : en;
   const [activity, setActivity] = useState(initialActivity);
@@ -21,6 +22,7 @@ export default function Lotus({ state, save, language, initialActivity = 'precep
   }, [preview, language, includeStreak]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
   const data = lotusRecord(state);
   const earned = data.flowers.find(flower => flower.day === localDay(Date.now()));
   const illuminated = earned ? seedKeys : Object.keys(data.pending);
@@ -47,6 +49,7 @@ export default function Lotus({ state, save, language, initialActivity = 'precep
     if (next) {
       form.reset();
       setMessage(label('မှတ်တမ်း သိမ်းပြီးပါပြီ။', 'Entry saved.'));
+      setFormOpen(false);
     }
     setBusy(false);
   }
@@ -89,6 +92,17 @@ export default function Lotus({ state, save, language, initialActivity = 'precep
         </button> : <span>{label('စုထားသော မျိုးစေ့', 'Seeds collected')} · {illuminated.length}/6</span>}
       </div>
     </div>
+    <nav className="merit-guide" aria-label={label('ကုသိုလ်ပြုရန် လမ်းညွှန်', 'Ways to make merit')}>
+      <h2>{label('ကုသိုလ်ပြုရန် လမ်းညွှန်', 'Ways to make merit')}</h2>
+      <div>
+        <button type="button" onClick={() => { setActivity('precepts'); setFormOpen(true); }}>{label('သီလခံယူခြင်း', 'Undertake precepts')}</button>
+        <button type="button" onClick={() => { setActivity('offering'); setFormOpen(true); }}>{label('အလှူပြုခြင်း', 'Make an offering')}</button>
+        <button type="button" onClick={() => onNavigate?.('today')}>{label('တရားရှုမှတ်ခြင်း', 'Meditation')}</button>
+        <button type="button" onClick={() => onNavigate?.('dhamma', 'talks')}>{label('တရားတော်နာခြင်း', 'Listen to teachings')}</button>
+        <button type="button" onClick={() => onNavigate?.('dhamma', 'books')}>{label('တရားစာပေဖတ်ခြင်း', 'Read Dhamma books')}</button>
+      </div>
+    </nav>
+    <Dialog open={formOpen} onClose={() => setFormOpen(false)} title={choices[activity]} closeLabel={label('ပိတ်မည်', 'Close')}>
     <form onSubmit={submit}>
       <label>{label('လုပ်ဆောင်ချက်', 'Activity')} <select value={activity} onChange={e => { setActivity(e.target.value); setMessage(''); }}>
         {Object.entries(choices).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
@@ -103,6 +117,7 @@ export default function Lotus({ state, save, language, initialActivity = 'precep
         <textarea name="note" required={activity === 'reading'} maxLength="3000" /></label></div>
       <button disabled={busy} className="primary">{label('မှတ်တမ်းသိမ်းမယ်', 'Save entry')}</button>
     </form>
+    </Dialog>
     <p role="status">{message}</p>
     {data.flowers.slice().reverse().map(f => <details key={f.day}><summary>🪷 {flowerName(f)} · {f.day}</summary>
       <ul>{seedKeys.map((key,i) => <li key={key}>{names[language][i]} · {f.origins[key]}</li>)}</ul>

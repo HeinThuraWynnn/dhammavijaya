@@ -17,6 +17,10 @@ When the date is known, work backward from the launch gate and reserve time for 
 
 The Expo Android beta APK is built and install-checked on an emulator. It includes the corrected native splash logo, Android system-bar safe areas, clearer sitting/walking mode selection and an Expo Updates client configured for the `beta` channel. This is an internal preview milestone, not a public release gate or evidence of production OTA delivery. No OTA bundle has been published; publishing and network/device verification remain open. See the [Android beta handoff](ANDROID_BETA.md) for the artifact hash, exact verification scope and build caveat.
 
+## Versioned mobile delivery checkpoint — 11 December 2026
+
+The mobile app now tracks native and user-facing versions in Git, uses Expo Update channels for beta and production, and has a platform-aware minimum-version screen backed by a Worker policy endpoint. Version `1.0.1` uses Android code `3` and iOS build `3`. The internal Android APK and its hash are recorded in the [Android beta handoff](ANDROID_BETA.md). Worker configuration passed a Wrangler dry-run. Cloudflare deployment and OTA publication remain open because the workspace has no authenticated Wrangler session and no update bundle has been published. The blank download URLs keep the force gate disabled by default. See the [mobile release guide](MOBILE_RELEASES.md).
+
 
 ## Preview checkpoint on 2 December 2026
 
