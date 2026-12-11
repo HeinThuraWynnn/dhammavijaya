@@ -946,6 +946,9 @@ main.is-distraction-free {
 .book-shelf h2, .book-reader h2 { margin: var(--space-2) 0; overflow-wrap: anywhere; }
 .pdf-stage { width: 100%; min-width: 0; overflow: auto; margin-block: var(--space-4); }
 .pdf-stage canvas { display: block; max-width: none; }
+.pdf-stage.fit-page { display:flex; align-items:center; justify-content:center; }
+.pdf-stage.fit-page canvas { width:auto !important; height:auto !important; max-width:100%; max-height:100%; object-fit:contain; }
+.reader-note-button { flex:none; align-self:flex-end; }
 .reader-loading { display:grid; grid-template-rows:minmax(0,1fr) auto; gap:.75rem; min-height:22rem; padding:.75rem; border-radius:var(--radius-sm); background:var(--bg-surface); }
 .reader-page-skeleton { display:flex; flex-direction:column; gap:1rem; min-height:12rem; padding:clamp(1.25rem,5vw,3rem); overflow:hidden; border:1px solid var(--border-subtle); border-radius:.2rem; background:#fffdf9; box-shadow:0 2px 12px rgba(48,42,36,.06); }
 .reader-page-skeleton span { display:block; flex:none; height:.65rem; border-radius:999px; background:linear-gradient(90deg,#f0ece4 25%,#faf8f2 42%,#f0ece4 63%); background-size:300% 100%; animation:reader-shimmer 1.4s ease-in-out infinite; }

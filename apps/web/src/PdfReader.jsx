@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { pdfCanvasSize } from './pdfViewport.js';
-import { currentMeritRound, localDay, recordMeritPractice, startMeritRound } from '@repo/shared';
+import { localDay, recordMeritPractice } from '@repo/shared';
 import ReaderLoading from './ReaderLoading.jsx';
+import { Dialog } from './ui.jsx';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -19,6 +20,7 @@ export default function PdfReader({ book, my, close, saveReading }) {
   const [loadProgress, setLoadProgress] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   const stage = useRef(null);
   const reader = useRef(null);
   const positionKey = 'dhamma-reader-page:' + book.id;
@@ -93,12 +95,10 @@ export default function PdfReader({ book, my, close, saveReading }) {
     if (!chapter || !note || saving) return;
     setSaving(true);
     const timestamp = Date.now();
-    const result = await saveReading({ id: crypto.randomUUID(), day: localDay(timestamp), activity: 'reading',
+    const entryId = crypto.randomUUID();
+    const result = await saveReading({ id: entryId, day: localDay(timestamp), activity: 'reading',
       detail: book.title + ' · ' + chapter, note }, current => {
-        const currentRound = currentMeritRound(current, timestamp);
-        let next = current;
-        if (currentRound.round && currentRound.count === 6) next = startMeritRound(current, timestamp, `round-${crypto.randomUUID()}`);
-        return recordMeritPractice(next, { id: crypto.randomUUID(), category: 'panna', kind: 'reading', detail: book.title + ' · ' + chapter, note, recordedAt: timestamp, startRoundIfNeeded: true });
+        return recordMeritPractice(current, { id: entryId, category: 'panna', kind: 'reading', detail: book.title + ' · ' + chapter, note, recordedAt: timestamp, startRoundIfNeeded: true });
       });
     setSaving(false);
     if (result) { form.reset(); setSaved(true); }
@@ -123,13 +123,14 @@ export default function PdfReader({ book, my, close, saveReading }) {
     </div>}
     {error && <p role="alert">{my ? 'PDF စာမျက်နှာ ဖွင့်မရပါ။' : 'Unable to open this PDF page.'}</p>}
     {!painted && !error && <ReaderLoading my={my} progress={loadProgress} />}
-    <div className={'pdf-stage' + (!painted ? ' is-loading' : '')} ref={stage} aria-label={my ? 'စာမျက်နှာ' : 'PDF page'} />
-    {pdf && painted && <details><summary>{my ? 'တစ်ခန်းဖတ်ပြီး မှတ်စုရေးမယ်' : 'Record a finished chapter'}</summary>
+    <div className={'pdf-stage' + (!painted ? ' is-loading' : '') + (zoom === 1 ? ' fit-page' : '')} ref={stage} aria-label={my ? 'စာမျက်နှာ' : 'PDF page'} />
+    {pdf && painted && <button type="button" className="reader-note-button" onClick={() => setNoteOpen(true)}>{my ? 'မှတ်စုရေးမယ်' : 'Write a note'}</button>}
+    <Dialog open={noteOpen} onClose={() => setNoteOpen(false)} title={my ? 'တစ်ခန်းဖတ်ပြီး မှတ်စုရေးမယ်' : 'Record a finished chapter'} closeLabel={my ? 'ပိတ်မည်' : 'Close'}>
       <form onSubmit={reflect} onChange={() => setSaved(false)}>
         <label>{my ? 'အခန်း' : 'Chapter'} <input required name="chapter" maxLength="160" /></label>
         <label>{my ? 'ဖတ်ပြီး မှတ်သားမိတာ' : 'What you learned'} <textarea required name="note" maxLength="3000" /></label>
         <button disabled={saving}>{my ? 'မှတ်တမ်းသိမ်းမယ်' : 'Save reflection'}</button>
         {saved && <span role="status">{my ? 'သိမ်းပြီးပါပြီ။' : 'Reflection saved.'}</span>}
-      </form></details>}
+      </form></Dialog>
   </section>;
 }
