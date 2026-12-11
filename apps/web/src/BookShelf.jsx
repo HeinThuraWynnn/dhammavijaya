@@ -1,5 +1,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { createCatalogClient, hostedApiOrigin } from '@repo/shared';
+import { IconEye } from './Icons.jsx';
+import ReaderLoading from './ReaderLoading.jsx';
 const android = location.hostname === 'appassets.androidplatform.net';
 const apiOrigin = android ? hostedApiOrigin : location.origin;
 
@@ -93,7 +95,7 @@ export default function BookShelf({ my, saveReading }) {
     await caches.open(BOOK_CACHE).then(cache => cache.delete(new URL(item.url, location.href).href));
     setDownloads(current => { const next = new Set(current); next.delete(item.id); return next; });
   }
-  if (book) return <Suspense fallback={<p>{my ? 'ဖွင့်နေသည်…' : 'Opening…'}</p>}>
+  if (book) return <Suspense fallback={<section className="panel book-reader"><ReaderLoading my={my} progress={0} /></section>}>
     <PdfReader key={book.id} book={book} my={my} close={() => { if (book.objectUrl) URL.revokeObjectURL(book.objectUrl); setBook(null); }} saveReading={saveReading} />
   </Suspense>;
   return <section className="panel book-shelf">
@@ -121,7 +123,7 @@ export default function BookShelf({ my, saveReading }) {
             <div className={`mobile-book-cover cover-${index % 4}`} aria-hidden="true"><strong>{item.number}</strong><span />ဓမ္မ</div>
             <div className="mobile-book-info"><strong lang={/\p{Script=Myanmar}/u.test(title(item)) ? 'my' : undefined}>{title(item)}</strong><small>{item.number} · PDF{downloads.has(item.id) ? (my ? ' · အော့ဖ်လိုင်း' : ' · Offline') : ''}</small></div>
             <div className="mobile-book-actions">
-              <button type="button" onClick={() => void openBook(downloads.has(item.id) ? item : item)} aria-label={my ? 'ဖတ်မည်' : 'Read'}>▣</button>
+              <button type="button" onClick={() => void openBook(item)} aria-label={my ? 'ဖတ်မည်' : 'Read'}><IconEye size={22} /></button>
               {downloads.has(item.id) ? <button type="button" onClick={() => void removeDownload(item)} aria-label={my ? 'ဖယ်ရှားမည်' : 'Remove download'}>×</button> : controllers[item.id] ? <button type="button" onClick={() => controllers[item.id].abort()} aria-label={my ? 'ပယ်ဖျက်မည်' : 'Cancel download'}>×</button> : <button type="button" onClick={() => void downloadBook(item)} aria-label={my ? 'ဒေါင်းလုဒ်' : 'Download'}>↓</button>}
             </div>
             {controllers[item.id] && <div className="book-download-progress"><progress max="100" value={progress[item.id] ?? undefined} /><span>{progress[item.id] == null ? (my ? 'ဒေါင်းလုဒ်လုပ်နေသည်' : 'Downloading') : `${progress[item.id]}%`}</span></div>}

@@ -3,6 +3,7 @@ import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { pdfCanvasSize } from './pdfViewport.js';
 import { currentMeritRound, localDay, recordMeritPractice, startMeritRound } from '@repo/shared';
+import ReaderLoading from './ReaderLoading.jsx';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -15,6 +16,7 @@ export default function PdfReader({ book, my, close, saveReading }) {
   const [width, setWidth] = useState(0);
   const [error, setError] = useState(false);
   const [painted, setPainted] = useState(false);
+  const [loadProgress, setLoadProgress] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const stage = useRef(null);
@@ -34,8 +36,12 @@ export default function PdfReader({ book, my, close, saveReading }) {
       task = getDocument({ ...source, useSystemFonts: true, isEvalSupported: false,
         cMapUrl: `${import.meta.env.BASE_URL}pdfjs/cmaps/`, cMapPacked: true,
         standardFontDataUrl: `${import.meta.env.BASE_URL}pdfjs/standard_fonts/` });
+      task.onProgress = ({ loaded, total }) => {
+        if (!cancelled && total > 0) setLoadProgress(Math.round(Math.min(1, loaded / total) * 100));
+      };
       const doc = await task.promise;
       if (cancelled) return;
+      setLoadProgress(100);
       let last = 1;
       try { last = Number(localStorage.getItem(positionKey)); } catch { /* optional persistence */ }
       setPage(Math.max(1, Math.min(doc.numPages, Number.isInteger(last) ? last : 1)));
@@ -114,9 +120,9 @@ export default function PdfReader({ book, my, close, saveReading }) {
       <label className="reader-zoom-control"><span>{my ? 'ချဲ့ရန်' : 'Zoom'}</span><select aria-label={my ? 'ချဲ့ကြည့်မှု ရွေးရန်' : 'Choose zoom'} value={zoom} onChange={e => setZoom(Number(e.target.value))}>
         {[1,1.5,2].map(z => <option key={z} value={z}>{z*100}%</option>)}</select></label>
     </div>}
-    {error ? <p role="alert">{my ? 'PDF စာမျက်နှာ ဖွင့်မရပါ။' : 'Unable to open this PDF page.'}</p>
-      : !painted && <p role="status">{my ? 'ဖွင့်နေသည်…' : 'Opening…'}</p>}
-    <div className="pdf-stage" ref={stage} aria-label={my ? 'စာမျက်နှာ' : 'PDF page'} />
+    {error && <p role="alert">{my ? 'PDF စာမျက်နှာ ဖွင့်မရပါ။' : 'Unable to open this PDF page.'}</p>}
+    {!painted && !error && <ReaderLoading my={my} progress={loadProgress} />}
+    <div className={'pdf-stage' + (!painted ? ' is-loading' : '')} ref={stage} aria-label={my ? 'စာမျက်နှာ' : 'PDF page'} />
     {pdf && <details><summary>{my ? 'တစ်ခန်းဖတ်ပြီး မှတ်စုရေးမယ်' : 'Record a finished chapter'}</summary>
       <form onSubmit={reflect} onChange={() => setSaved(false)}>
         <label>{my ? 'အခန်း' : 'Chapter'} <input required name="chapter" maxLength="160" /></label>

@@ -322,7 +322,7 @@ function App() {
                 <div className="home-quick-actions"><button type="button" onClick={() => setView('today')}>{language === 'my' ? 'တရားထိုင်ချိန်' : 'Timer'}</button><button type="button" onClick={() => setView('dhamma')}>{language === 'my' ? 'စာအုပ်နှင့် တရားတော်' : 'Library'}</button><button type="button" onClick={() => setView('journal')}>{t.journal}</button></div>
               </section>
             )}
-            <section className="panel timer-setup" aria-label={t.subtitle}>
+            {!active && !lastFinished && <section className="panel timer-setup" aria-label={t.subtitle}>
                 <form onSubmit={start}>
                   <SegmentedControl
                     legend={t.subtitle}
@@ -364,7 +364,7 @@ function App() {
 
 
                 </form>
-              </section>
+              </section>}
           </>
         ) : view === 'lotus' ? (
           state && <Lotus state={state} language={language} save={saveMerit} initialActivity={meritActivity} onNavigate={(target, section) => { if (section) setLibrarySection(section); setView(target); }} />

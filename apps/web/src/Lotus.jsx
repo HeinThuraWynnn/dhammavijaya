@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { localDay, lotusRecord, seedKeys, meritActions, recordMeritPractice } from '@repo/shared';
-import { drawCard } from './lotusCard.js';
 import { Dialog } from './ui.jsx';
 
 const appAsset = (path) => `${import.meta.env.BASE_URL}${path}`;
@@ -14,12 +13,6 @@ export default function Lotus({ state, save, language, initialActivity = 'precep
   const my = language === 'my';
   const label = (mm, en) => my ? mm : en;
   const [activity, setActivity] = useState(initialActivity);
-  const includeStreak = false;
-  const [preview, setPreview] = useState(null);
-  const card = useRef(null);
-  useEffect(() => {
-    if (preview && card.current) drawCard(card.current, preview, language, includeStreak);
-  }, [preview, language, includeStreak]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -53,29 +46,6 @@ export default function Lotus({ state, save, language, initialActivity = 'precep
     }
     setBusy(false);
   }
-  const flowerName = flower => flower.large ? label('ကြာပန်းကြီး', 'Large lotus') : label('ကြာပန်းငယ်', 'Small lotus');
-  async function exportCard(send) {
-    const url = card.current.toDataURL('image/png');
-    const filename = 'dhamma-lotus-' + preview.day + '.png';
-    try {
-      if (location.hostname === 'appassets.androidplatform.net') {
-        location.href = send ? 'lotus-export://share' : 'lotus-export://save';
-        return;
-      }
-      const blob = await new Promise(resolve => card.current.toBlob(resolve, 'image/png'));
-      const file = new File([blob], filename, { type: 'image/png' });
-      if (send && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Dhamma Vijaya' });
-      } else {
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = filename;
-        link.click();
-      }
-    } catch (error) {
-      if (error.name !== 'AbortError') setMessage(label('မျှဝေမှု မအောင်မြင်ပါ။', 'Sharing failed.'));
-    }
-  }
   return <section className="panel merit">
     <div className="merit-display">
       <div className="merit-emblem" role="img" aria-label={illuminated.length
@@ -86,9 +56,7 @@ export default function Lotus({ state, save, language, initialActivity = 'precep
           className={'emblem-section region-' + key + (illuminated.includes(key) ? ' is-lit' : '')} />)}
       </div>
       <div className="merit-caption" role="status">
-        {earned ? <button type="button" className="lotus-badge" onClick={() => setPreview(earned)}>
-          🪷 {flowerName(earned)}
-        </button> : <span>{label('စုထားသော မျိုးစေ့', 'Seeds collected')} · {illuminated.length}/6</span>}
+        <span>{label('ယနေ့ မပြည့်သေးသော ကုသိုလ်မျိုးစေ့ ကြာပန်းများကို နောက်နေ့တွင် ဆက်လက်စုဆောင်းနိုင်ပါသည်။', 'Seeds carry forward until all six form a lotus.')}</span>
       </div>
     </div>
     <nav className="merit-guide" aria-label={label('ကုသိုလ်ပြုရန် လမ်းညွှန်', 'Ways to make merit')}>
@@ -117,16 +85,6 @@ export default function Lotus({ state, save, language, initialActivity = 'precep
       <button disabled={busy} className="primary">{label('မှတ်တမ်းသိမ်းမယ်', 'Save entry')}</button>
     </form>
     </Dialog>
-    <p role="status">{message}</p>
-    {data.flowers.slice().reverse().map(f => <details key={f.day}><summary>🪷 {flowerName(f)} · {f.day}</summary>
-      <ul>{seedKeys.map((key,i) => <li key={key}>{names[language][i]} · {f.origins[key]}</li>)}</ul>
-      <button onClick={() => setPreview(f)}>{label('ကြာပန်းကို မျှဝေမယ်', 'Share lotus')}</button>
-    </details>)}
-    {preview && <div className="lotus-preview"><canvas ref={card} width="960" height="960" aria-label={flowerName(preview)} />
-      <button onClick={() => exportCard(true)}>{label('မျှဝေမယ်', 'Share image')}</button>
-      <button onClick={() => exportCard(false)}>{label('ပုံသိမ်းမယ်', 'Save image')}</button>
-      <button onClick={() => setPreview(null)}>{label('ပိတ်မယ်', 'Close')}</button></div>}
-    {!!state.merit?.length && <details><summary>{label('ကိုယ်ပိုင်ကုသိုလ်မှတ်တမ်း', 'Private activity log')}</summary>
-      <ul>{[...state.merit].reverse().map(e => <li key={e.id}>{e.day} · {choices[e.activity]} {e.detail} {e.note}</li>)}</ul></details>}
+    {message && <p role="status">{message}</p>}
   </section>;
 }

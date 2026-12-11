@@ -43,6 +43,7 @@ export function FloatingPlayer({item, close, my, onNote}) {
   const [play,setPlay] = useState(true);
   const [expanded,setExpanded] = useState(false);
   const [minimized,setMinimized] = useState(false);
+  const [frameLoaded,setFrameLoaded] = useState(false);
   const id = encodeURIComponent(item.youtube_id);
   const list = item.kind === 'channel' ? 'UU' + id.slice(2) : id;
   const video = item.kind === 'video';
@@ -59,8 +60,13 @@ export function FloatingPlayer({item, close, my, onNote}) {
     <header><strong lang={/\p{Script=Myanmar}/u.test(item.title) ? "my" : undefined}>{item.title}</strong><button onClick={()=>setExpanded(!expanded)} aria-label={my ? 'အရွယ်ပြောင်းရန်' : 'Resize player'}>{expanded ? '−' : '+'}</button>
       <button onClick={()=>setMinimized(true)} aria-label={my ? 'အသေးချုံ့ရန်' : 'Minimize player'}>−</button>
       <button onClick={close} aria-label={my ? 'ပိတ်ရန်' : 'Close player'}>×</button></header>
-    {play ? <iframe title={item.title} src={'https://www.youtube-nocookie.com'+embed+'autoplay=1&playsinline=1'}
-      allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /> :
+    {play ? <div className="talk-video-frame">
+      {!frameLoaded && <div className="talk-video-skeleton" role="status" aria-label={my ? 'ဗီဒီယို ဖွင့်နေသည်' : 'Loading video'}>
+        <span className="talk-skeleton-title" /><span className="talk-skeleton-line" /><span className="talk-skeleton-line short" /><span className="talk-skeleton-play" />
+      </div>}
+      <iframe title={item.title} src={'https://www.youtube-nocookie.com'+embed+'autoplay=1&playsinline=1'} onLoad={() => setFrameLoaded(true)}
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+    </div> :
       <button className="talk-preview" onClick={()=>setPlay(true)}>{my ? '▶ တရားနာမယ်' : '▶ Play talk'}</button>}
     <div className="talk-player-actions"><a href={'https://www.youtube.com/'+original} target="_blank" rel="noreferrer">{my ? 'YouTube တွင် ဖွင့်ရန်' : 'Open on YouTube'}</a><button type="button" onClick={onNote} aria-label={my ? 'မှတ်စုရေးရန်' : 'Add note'}><IconNote size={22} /></button></div>
   </aside></div>;
