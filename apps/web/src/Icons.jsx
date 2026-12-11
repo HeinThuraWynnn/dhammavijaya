@@ -131,3 +131,7 @@ export function IconPlay(props) {
     </Svg>
   );
 }
+
+export function IconNote(props) {
+  return <Svg {...props}><path d="m14.5 6.5 3 3M5 19l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L6.2 15.8 5 19Z" /></Svg>;
+}

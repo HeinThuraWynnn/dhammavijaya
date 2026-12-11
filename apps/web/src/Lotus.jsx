@@ -77,7 +77,6 @@ export default function Lotus({ state, save, language, initialActivity = 'precep
     }
   }
   return <section className="panel merit">
-    <h1>{label('ကုသိုလ်မျိုးစေ့', 'Seeds of merit')}</h1>
     <div className="merit-display">
       <div className="merit-emblem" role="img" aria-label={illuminated.length
         ? illuminated.map(key => names[language][seedKeys.indexOf(key)]).join('၊ ')
@@ -97,7 +96,7 @@ export default function Lotus({ state, save, language, initialActivity = 'precep
       <div>
         <button type="button" onClick={() => { setActivity('precepts'); setFormOpen(true); }}>{label('သီလခံယူခြင်း', 'Undertake precepts')}</button>
         <button type="button" onClick={() => { setActivity('offering'); setFormOpen(true); }}>{label('အလှူပြုခြင်း', 'Make an offering')}</button>
-        <button type="button" onClick={() => onNavigate?.('today')}>{label('တရားရှုမှတ်ခြင်း', 'Meditation')}</button>
+        <button type="button" className="merit-guide-meditation" onClick={() => onNavigate?.('today')}>{label('တရားရှုမှတ်ခြင်း', 'Meditation')}</button>
         <button type="button" onClick={() => onNavigate?.('dhamma', 'talks')}>{label('တရားတော်နာခြင်း', 'Listen to teachings')}</button>
         <button type="button" onClick={() => onNavigate?.('dhamma', 'books')}>{label('တရားစာပေဖတ်ခြင်း', 'Read Dhamma books')}</button>
       </div>

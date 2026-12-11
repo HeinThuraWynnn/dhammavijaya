@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createCatalogClient, hostedApiOrigin } from '@repo/shared';
+import { Dialog } from './ui.jsx';
+import { IconNote, IconPlay } from './Icons.jsx';
 
 const android = location.hostname === 'appassets.androidplatform.net';
 const catalog = createCatalogClient(android ? hostedApiOrigin : location.origin);
@@ -10,6 +12,8 @@ export function Talks({ my, onPreview, onRecord }) {
   const [attempt,retry] = useState(0);
   const [loading,setLoading] = useState(true);
   const [recording, setRecording] = useState(null);
+  const [noting, setNoting] = useState(null);
+  const [note, setNote] = useState('');
   useEffect(() => {
     const controller = new AbortController();
     setFailed(false); setLoading(true);
@@ -18,18 +22,25 @@ export function Talks({ my, onPreview, onRecord }) {
     }).catch(() => { if (!controller.signal.aborted) setFailed(true); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   },[attempt]);
-  return <section className="panel talks"><h2>{my ? 'တရားနာရန်' : 'Dhamma talks'}</h2>
-    {rows.map(row => <div key={row.id} className="listening-entry-wrap"><button className="listening-entry" onClick={() => onPreview(row)}>
-      <small>YouTube · {row.kind}</small><strong>{row.title}</strong><span aria-hidden="true">›</span>
-    </button><button type="button" disabled={recording === row.id} onClick={async () => { setRecording(row.id); try { await onRecord?.(row); } finally { setRecording(null); } }}>{recording === row.id ? (my ? 'သိမ်းနေသည်…' : 'Saving…') : (my ? 'တရားနာပြီး မှတ်ရန်' : 'Record listening')}</button></div>)}
+  return <section className="talks" aria-label={my ? 'တရားတော်' : 'Dhamma'}>
+    {rows.map(row => <article key={row.id} className="listening-entry-wrap"><div className="listening-entry-copy" lang={/\p{Script=Myanmar}/u.test(row.title) ? 'my' : undefined}>
+      <small>YouTube · {row.kind}</small><strong>{row.title}</strong>
+    </div><div className="talk-row-actions"><button type="button" aria-label={my ? 'ဖွင့်ရန်' : 'Play'} onClick={() => onPreview(row, () => { setNoting(row); setNote(''); })}><IconPlay size={22} /></button><button type="button" aria-label={my ? 'မှတ်စုရေးရန်' : 'Add note'} onClick={() => { setNoting(row); setNote(''); }}><IconNote size={22} /></button></div></article>)}
     {loading && <p role="status">{my ? 'ဖွင့်နေသည်…' : 'Loading…'}</p>}
     {!loading && !failed && !rows.length && <p>{my ? 'တရားတော် မရှိသေးပါ။' : 'No published talks yet.'}</p>}
     {failed && <button onClick={() => retry(attempt+1)}>{my ? 'စာရင်း ပြန်ဖွင့်ရန်' : 'Retry loading talks'}</button>}
+    <Dialog open={Boolean(noting)} onClose={() => setNoting(null)} title={my ? 'တရားနာမှတ်စု' : 'Listening note'} closeLabel={my ? 'ပိတ်မည်' : 'Close'}>
+      <form onSubmit={async event => { event.preventDefault(); if (!noting) return; setRecording(noting.id); try { await onRecord?.(noting, note.trim()); setNoting(null); } finally { setRecording(null); } }}>
+        <p>{noting?.title}</p>
+        <label>{my ? 'မှတ်စု' : 'Note'}<textarea maxLength="3000" value={note} onChange={event => setNote(event.target.value)} placeholder={my ? 'မှတ်သားလိုသည်များ (မဖြည့်လည်းရသည်)' : 'Write a note (optional)'} /></label>
+        <button className="primary" type="submit" disabled={recording === noting?.id}>{my ? 'သိမ်းမည်' : 'Save'}</button>
+      </form>
+    </Dialog>
   </section>;
 }
 
-export function FloatingPlayer({item, close, my}) {
-  const [play,setPlay] = useState(false);
+export function FloatingPlayer({item, close, my, onNote}) {
+  const [play,setPlay] = useState(true);
   const [expanded,setExpanded] = useState(false);
   const [minimized,setMinimized] = useState(false);
   const id = encodeURIComponent(item.youtube_id);
@@ -44,13 +55,13 @@ export function FloatingPlayer({item, close, my}) {
     <strong lang={/\p{Script=Myanmar}/u.test(item.title) ? "my" : undefined}>{item.title}</strong>
     <button onClick={close} aria-label={my ? 'ပိတ်ရန်' : 'Close player'}>×</button>
   </aside>;
-  return <aside className={'floating-talk' + (expanded ? ' expanded' : '')} aria-label={item.title}>
+  return <div className="talk-player-overlay"><aside className={'floating-talk' + (expanded ? ' expanded' : '')} aria-label={item.title}>
     <header><strong lang={/\p{Script=Myanmar}/u.test(item.title) ? "my" : undefined}>{item.title}</strong><button onClick={()=>setExpanded(!expanded)} aria-label={my ? 'အရွယ်ပြောင်းရန်' : 'Resize player'}>{expanded ? '−' : '+'}</button>
       <button onClick={()=>setMinimized(true)} aria-label={my ? 'အသေးချုံ့ရန်' : 'Minimize player'}>−</button>
       <button onClick={close} aria-label={my ? 'ပိတ်ရန်' : 'Close player'}>×</button></header>
     {play ? <iframe title={item.title} src={'https://www.youtube-nocookie.com'+embed+'autoplay=1&playsinline=1'}
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /> :
       <button className="talk-preview" onClick={()=>setPlay(true)}>{my ? '▶ တရားနာမယ်' : '▶ Play talk'}</button>}
-    <a href={'https://www.youtube.com/'+original} target="_blank" rel="noreferrer">{my ? 'YouTube တွင် ဖွင့်ရန်' : 'Open on YouTube'}</a>
-  </aside>;
+    <div className="talk-player-actions"><a href={'https://www.youtube.com/'+original} target="_blank" rel="noreferrer">{my ? 'YouTube တွင် ဖွင့်ရန်' : 'Open on YouTube'}</a><button type="button" onClick={onNote} aria-label={my ? 'မှတ်စုရေးရန်' : 'Add note'}><IconNote size={22} /></button></div>
+  </aside></div>;
 }

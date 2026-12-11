@@ -6,7 +6,7 @@ import DhammaSearch from './DhammaSearch.jsx';
 import FacebookAccount from './FacebookAccount.jsx';
 import JournalView from './JournalView.jsx';
 import { ActiveMeditation, PracticeCompletion } from './PracticeSession.jsx';
-import { IconDhamma, IconJournal, IconLotus, IconSitting, IconTalks } from './Icons.jsx';
+import { IconDhamma, IconJournal, IconLotus, IconToday, IconTalks } from './Icons.jsx';
 import { OfflineBanner, SegmentedControl } from './ui.jsx';
 import { copy } from './copy.js';
 import { burmeseNumber, currentMeritRound, finish, localDay, meritActions, meritCategories, recordMeritPractice, recordQualifyingTimerPractice, startMeritRound, reconcile, todayTotalMs } from '@repo/shared';
@@ -17,7 +17,7 @@ const durations = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 const appAsset = (path) => `${import.meta.env.BASE_URL}${path}`;
 const navTabs = [
   { id: 'journal', view: 'journal', Icon: IconJournal },
-  { id: 'meditation', view: 'today', Icon: IconSitting },
+  { id: 'meditation', view: 'today', Icon: IconToday },
   { id: 'merit', view: 'lotus', Icon: IconLotus, featured: true },
   { id: 'talks', view: 'dhamma', section: 'talks', Icon: IconTalks },
   { id: 'books', view: 'dhamma', section: 'books', Icon: IconDhamma },
@@ -231,7 +231,7 @@ function App() {
     );
   }
 
-  const tabLabels = { journal: t.journal, meditation: t.today, merit: t.merit, talks: language === 'my' ? 'တရားနာ' : 'Talks', books: language === 'my' ? 'ဓမ္မစာပေ' : 'Dhamma Books' };
+  const tabLabels = { journal: language === 'my' ? 'မှတ်တမ်း' : 'Journal', meditation: language === 'my' ? 'တရားမှတ်' : 'Meditation', merit: language === 'my' ? 'ကုသိုလ်' : 'Merit', talks: language === 'my' ? 'တရားတော်' : 'Dhamma', books: language === 'my' ? 'ဓမ္မစာပေ' : 'Dhamma\nBooks' };
   const optionsSummary = [
     bell ? t.bellOn : t.bellOff,
   ].filter(Boolean).join(' · ');
@@ -371,12 +371,12 @@ function App() {
         ) : view === 'lotus' ? (
           state && <Lotus state={state} language={language} save={saveMerit} initialActivity={meritActivity} onNavigate={(target, section) => { if (section) setLibrarySection(section); setView(target); }} />
         ) : view === 'dhamma' ? (
-          <DhammaSearch key={librarySection} initialSection={librarySection} onPreview={setTalk} t={t} my={language === 'my'} saveReading={saveMerit} onRecordListening={async row => {
+          <DhammaSearch key={librarySection} initialSection={librarySection} onPreview={(row, noteAction) => setTalk({ ...row, noteAction })} t={t} my={language === 'my'} saveReading={saveMerit} onRecordListening={async (row, note) => {
             const now = Date.now();
             await sync(current => {
               const currentRound = currentMeritRound(current, now);
               const base = currentRound.round && currentRound.count === 6 ? startMeritRound(current, now, `round-${crypto.randomUUID()}`) : current;
-              return recordMeritPractice(base, { id: crypto.randomUUID(), category: 'viriya', kind: 'listening', detail: row.title, recordedAt: now, startRoundIfNeeded: true });
+              return recordMeritPractice(base, { id: crypto.randomUUID(), category: 'viriya', kind: 'listening', detail: row.title, note, recordedAt: now, startRoundIfNeeded: true });
             });
           }} />
         ) : (
@@ -393,7 +393,7 @@ function App() {
           </footer>
         )}
       </main>
-      {!distractionFree && talk && <FloatingPlayer key={talk.id} item={talk} close={() => setTalk(null)} my={language === 'my'} />}
+      {!distractionFree && talk && <FloatingPlayer key={talk.id} item={talk} close={() => setTalk(null)} my={language === 'my'} onNote={talk.noteAction} />}
     </>
   );
 }
