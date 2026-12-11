@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { digestStringAsync, CryptoDigestAlgorithm, getRandomBytesAsync } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
-import { coolDownAsync, openAuthSessionAsync, warmUpAsync } from 'expo-web-browser';
+import { coolDownAsync, openAuthSessionAsync, openBrowserAsync, warmUpAsync } from 'expo-web-browser';
 import * as Updates from 'expo-updates';
 import NetInfo from '@react-native-community/netinfo';
 import { localDay, colors, radii, spacing, touchTargets, typography } from '@repo/shared';
@@ -266,13 +266,17 @@ export default function AccountEntry({ origin, children, language, setLanguage }
           </GlassButton>
         </>
       )}
-      {error !== '' && <Text accessibilityRole="alert" style={styles.errorText}>{error === 'unavailable'
+      {error !== '' && error !== 'link' && <Text accessibilityRole="alert" style={styles.errorText}>{error === 'unavailable'
         ? label('ဤဝန်ဆောင်မှုဖြင့် ဝင်ရောက်မှုကို ဖွင့်မထားသေးပါ။', 'This login method is unavailable.')
         : error === 'signout' ? label('အကောင့်မှ ထွက်၍ မရပါ။ ပြန်စမ်းပါ။', 'Unable to sign out. Try again.')
           : label('အကောင့်ဝင်၍ မရပါ။ ပြန်စမ်းပါ။', 'Sign-in failed. Try again.')}</Text>}
     </View>}
     {!splash && !account && <View style={styles.guestFooter}>
       <Text style={styles.note}>{copy.note}</Text>
+    </View>}
+    {!splash && <View style={styles.infoLinks}>
+      {([['/about/', 'အက်ပ်အကြောင်း', 'About'], ['/privacy/', 'ကိုယ်ရေးအချက်အလက် မူဝါဒ', 'Privacy policy'], ['/data-deletion/', 'မှတ်တမ်းဖျက်ရန်', 'Data deletion']] as const).map(([path, mm, en]) => <Text key={path} accessibilityRole="link" onPress={() => { void openBrowserAsync('https://dhammavijaya.dhammavijaya.workers.dev' + path).catch(() => setError('link')); }} style={styles.infoLink}>{label(mm, en)}</Text>)}
+      {error === 'link' && <Text accessibilityRole="alert" style={styles.errorText}>{label('စာမျက်နှာ ဖွင့်၍မရပါ။', 'Unable to open this page.')}</Text>}
     </View>}
   </ScrollView>
   </SafeAreaView>;
@@ -294,6 +298,8 @@ const styles = StyleSheet.create({
   accountButton: { flex: 1, minWidth: 0 },
   bottomActions: { marginTop: 'auto', paddingTop: spacing[4] },
   guestFooter: { paddingTop: spacing[6], width: '100%', maxWidth: 360 },
+  infoLinks: { width: '100%', maxWidth: 360, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing[3], paddingTop: spacing[4] },
+  infoLink: { ...typography.caption, color: colors.inkSecondary, textDecorationLine: 'underline', paddingVertical: spacing[2] },
   logo: { width: 96, height: 96 },
   brand: { alignItems: 'center', justifyContent: 'center', paddingVertical: 18, gap: 4 },
   languageControl: { alignSelf: 'flex-end' },
