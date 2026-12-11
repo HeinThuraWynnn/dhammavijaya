@@ -20,11 +20,12 @@ export default function PdfReader({ book, my, close, saveReading }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const stage = useRef(null);
+  const reader = useRef(null);
   const positionKey = 'dhamma-reader-page:' + book.id;
 
   useEffect(() => {
     const observer = new ResizeObserver(entries => setWidth(Math.floor(entries[0].contentRect.width)));
-    observer.observe(stage.current);
+    observer.observe(reader.current);
     return () => observer.disconnect();
   }, []);
 
@@ -103,7 +104,7 @@ export default function PdfReader({ book, my, close, saveReading }) {
     if (result) { form.reset(); setSaved(true); }
   }
 
-  return <section className="panel book-reader">
+  return <section ref={reader} className="panel book-reader">
     <header className="reader-header">
       <button className="reader-back" onClick={close} aria-label={my ? 'စာအုပ်စင်သို့ ပြန်သွားရန်' : 'Back to books'}><span aria-hidden="true">‹</span><span>{my ? 'စာအုပ်စင်' : 'Books'}</span></button>
       <h2 className="reader-title" lang={/\p{Script=Myanmar}/u.test(book.title) ? 'my' : undefined}>{book.title}</h2>
