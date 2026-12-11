@@ -23,11 +23,11 @@ const navTabs = [
   { id: 'books', view: 'dhamma', section: 'books', Icon: IconDhamma },
 ];
 
-function ring(audio) {
-  if (audio?.state !== 'running') return;
+function ring(audio, delay = 0) {
+  if (!audio || audio.state === 'closed') return null;
   const tone = audio.createOscillator();
   const envelope = audio.createGain();
-  const start = audio.currentTime;
+  const start = audio.currentTime + Math.max(0, delay);
   tone.type = 'sine';
   tone.frequency.value = 528;
   envelope.gain.setValueAtTime(0, start);
@@ -36,6 +36,7 @@ function ring(audio) {
   tone.connect(envelope).connect(audio.destination);
   tone.start(start);
   tone.stop(start + 1.2);
+  return tone;
 }
 
 function App() {
@@ -60,6 +61,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const audio = useRef(null);
   const audibleSession = useRef(null);
+  const scheduledBell = useRef(null);
   const channel = useRef(null);
   const t = copy[language];
   const active = state?.active;
@@ -122,10 +124,7 @@ function App() {
     });
     if (!next || !finishedSession) return;
     setLastFinished(finishedSession);
-    if (audibleSession.current === active.id && document.visibilityState === 'visible'
-        && Date.now() - active.deadline < 1000) {
-      ring(audio.current);
-    }
+    scheduledBell.current = null;
     channel.current?.postMessage('changed');
   }
 
@@ -152,12 +151,19 @@ function App() {
         active: { id, kind, localDay: localDay(startedAt), startedAt, deadline: startedAt + duration * 60_000 },
       };
     });
+    if (next?.active?.id === id && bell && audio.current) {
+      scheduledBell.current = ring(audio.current, (next.active.deadline - Date.now()) / 1000);
+    }
     if (next) channel.current?.postMessage('changed');
     setBusy(false);
   }
 
   async function stop() {
     if (!active) return;
+    if (scheduledBell.current) {
+      try { scheduledBell.current.stop(); } catch { /* Already played. */ }
+      scheduledBell.current = null;
+    }
     setBusy(true);
     let stoppedSession = null;
     const next = await sync((current) => {
