@@ -256,7 +256,7 @@ function App() {
           </div>
         </div>
       </header>
-      {!distractionFree && (
+      {!distractionFree && !accountOpen && (
         <nav className="primary-nav" aria-label={t.primaryNav}>
           {navTabs.map(({ id, view: targetView, section, Icon, featured }) => (
             <button
@@ -272,9 +272,9 @@ function App() {
           ))}
         </nav>
       )}
-      <main id="main-content" tabIndex={-1} data-view={view} className={distractionFree ? 'is-distraction-free' : undefined}>
-        {!distractionFree && <OfflineBanner my={language === 'my'} />}
-        {!distractionFree && accountOpen && <FacebookAccount my={language === 'my'} />}
+      <main id="main-content" tabIndex={-1} data-view={view} data-account-page={accountOpen ? 'true' : undefined} className={distractionFree ? 'is-distraction-free' : undefined}>
+        {!distractionFree && !accountOpen && <OfflineBanner my={language === 'my'} />}
+        {accountOpen ? <FacebookAccount my={language === 'my'} /> : <>
         {error && <div className="error"><p role="alert">{t.error}</p><button type="button" onClick={() => void sync()}>{t.retry}</button></div>}
         {view === 'today' ? (
           <>
@@ -380,10 +380,8 @@ function App() {
         ) : (
           <JournalView state={state} language={language} t={t} onGoToday={() => setView('today')} />
         )}
+        </>}
 
-        {!distractionFree && (
-          <footer className="site-footer"><span>{language === 'my' ? 'ဓမ္မဝိဇယ' : 'Dhamma Vijaya'}</span></footer>
-        )}
       </main>
       {!distractionFree && talk && <FloatingPlayer key={talk.id} item={talk} close={() => setTalk(null)} my={language === 'my'} onNote={talk.noteAction} />}
     </>

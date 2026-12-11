@@ -48,11 +48,11 @@ body:not(.landing-page) footer nav { display: flex; gap: 1.2rem; flex-wrap: wrap
 .text-link span { margin-left: .25rem; }
 .landing-note { display: flex; align-items: center; gap: .5rem; margin: .85rem 0 0; color: #797264; font-size: .83rem; }
 .landing-note span { color: var(--gold); }
-.hero-art { position: relative; display: flex; min-height: 30rem; align-items: center; justify-content: center; isolation: isolate; }
+.hero-art { position: relative; display: block; min-height: 34rem; isolation: isolate; }
 .art-glow { position: absolute; z-index: -1; inset: 1rem 0 3rem; border-radius: 48% 52% 45% 55% / 44% 42% 58% 56%; background: linear-gradient(140deg, #eee4cd 5%, #f6efdf 56%, #e5d8bd); box-shadow: inset 0 0 0 1px #ded2b9; transform: rotate(-6deg); }
-.art-emblem { position: absolute; top: 1.6rem; left: 50%; display: grid; width: 9rem; height: 9rem; place-items: center; border: 1px solid #dfd2b8; border-radius: 50%; background: #faf7ef; box-shadow: 0 12px 34px #66543318; transform: translateX(-50%); }
+.art-emblem { position: absolute; z-index:2; top: .5rem; left: 50%; display: grid; width: 9rem; height: 9rem; place-items: center; border: 1px solid #dfd2b8; border-radius: 50%; background: #faf7ef; box-shadow: 0 12px 34px #66543318; transform: translateX(-50%); }
 .art-emblem img { width: 7.15rem; height: 7.15rem; object-fit: contain; }
-.app-preview-card { width: min(100%, 23rem); margin-top: 6.7rem; padding: 1.35rem 1.4rem 1rem; border: 1px solid #dfd5c4; border-radius: 1.25rem; background: #fffdf8; box-shadow: 0 24px 60px #4c3b2718, 0 4px 12px #4c3b270d; transform: rotate(2deg); }
+.app-preview-card { position:absolute; z-index:1; top:11rem; left:50%; width: min(100%, 23rem); margin:0; padding: 1.35rem 1.4rem 1rem; border: 1px solid #dfd5c4; border-radius: 1.25rem; background: #fffdf8; box-shadow: 0 24px 60px #4c3b2718, 0 4px 12px #4c3b270d; transform:translateX(-50%) rotate(2deg); }
 .preview-topline { display: flex; align-items: center; gap: .5rem; color: #8b754a; font-size: .65rem; font-weight: 750; letter-spacing: .13em; }
 .live-dot { width: .42rem; height: .42rem; border-radius: 50%; background: #6e8060; box-shadow: 0 0 0 3px #6e80601c; }
 .preview-title { margin: .7rem 0 1rem; color: #383327; font-size: 1.15rem; font-weight: 690; }
@@ -98,10 +98,11 @@ body:not(.landing-page) footer nav { display: flex; gap: 1.2rem; flex-wrap: wrap
   .hero-copy { max-width: 40rem; }
   .landing-page h1 { font-size: clamp(3.5rem, 16vw, 5rem); }
   .landing-page .intro { margin-top: 1.5rem; }
-  .hero-art { min-height: 26rem; }
+  .hero-art { min-height: 30rem; }
+  .art-emblem { top:.25rem; }
   .art-glow { inset: .25rem 1rem 2.5rem; }
-  .app-preview-card { width: min(86%, 23rem); }
-  .art-caption { right: .8rem; }
+  .app-preview-card { top:10rem; width: min(86%, 23rem); }
+  .art-caption { right: .8rem; bottom:.1rem; }
   .feature-section { padding-top: 3.6rem; }
   .landing-features { grid-template-columns: 1fr; gap: .75rem; }
   .landing-features article { min-height: 0; padding: 1.1rem; }
