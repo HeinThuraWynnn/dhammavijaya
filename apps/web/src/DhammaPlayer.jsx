@@ -41,7 +41,6 @@ export function Talks({ my, onPreview, onRecord }) {
 
 export function FloatingPlayer({item, close, my, onNote}) {
   const [play,setPlay] = useState(true);
-  const [expanded,setExpanded] = useState(false);
   const [minimized,setMinimized] = useState(false);
   const [frameLoaded,setFrameLoaded] = useState(false);
   const id = encodeURIComponent(item.youtube_id);
@@ -49,17 +48,10 @@ export function FloatingPlayer({item, close, my, onNote}) {
   const video = item.kind === 'video';
   const embed = video ? '/embed/' + id + '?' : '/embed/videoseries?list=' + list + '&';
   const original = video ? 'watch?v=' + id : item.kind === 'channel' ? 'channel/' + id : 'playlist?list=' + id;
-  if (minimized) return <aside className="floating-talk floating-talk-mini" aria-label={item.title}>
-    <button className="mini-play" onClick={() => setMinimized(false)} aria-label={my ? 'Player ပြန်ဖွင့်ရန်' : 'Show player'}>
-      {play ? '▶' : '▶'}
-    </button>
-    <strong lang={/\p{Script=Myanmar}/u.test(item.title) ? "my" : undefined}>{item.title}</strong>
-    <button onClick={close} aria-label={my ? 'ပိတ်ရန်' : 'Close player'}>×</button>
-  </aside>;
-  return <div className="talk-player-overlay"><aside className={'floating-talk' + (expanded ? ' expanded' : '')} aria-label={item.title}>
-    <header><strong lang={/\p{Script=Myanmar}/u.test(item.title) ? "my" : undefined}>{item.title}</strong><button onClick={()=>setExpanded(!expanded)} aria-label={my ? 'အရွယ်ပြောင်းရန်' : 'Resize player'}>{expanded ? '−' : '+'}</button>
-      <button onClick={()=>setMinimized(true)} aria-label={my ? 'အသေးချုံ့ရန်' : 'Minimize player'}>−</button>
-      <button onClick={close} aria-label={my ? 'ပိတ်ရန်' : 'Close player'}>×</button></header>
+  return <div className={'talk-player-overlay' + (minimized ? ' is-minimized' : '')}><aside className={'floating-talk' + (minimized ? ' floating-talk-mini' : '')} aria-label={item.title}>
+    <header><strong lang={/\p{Script=Myanmar}/u.test(item.title) ? 'my' : undefined}>{item.title}</strong>
+      <button type="button" onClick={() => setMinimized(value => !value)} aria-label={minimized ? (my ? 'ပြန်ချဲ့ရန်' : 'Expand player') : (my ? 'အသေးချုံ့ရန်' : 'Minimize player')} title={minimized ? (my ? 'ပြန်ချဲ့ရန်' : 'Expand') : (my ? 'အသေးချုံ့ရန်' : 'Minimize')}>{minimized ? '□' : '−'}</button>
+      <button type="button" onClick={close} aria-label={my ? 'ပိတ်ရန်' : 'Close player'}>×</button></header>
     {play ? <div className="talk-video-frame">
       {!frameLoaded && <div className="talk-video-skeleton" role="status" aria-label={my ? 'ဗီဒီယို ဖွင့်နေသည်' : 'Loading video'}>
         <span className="talk-skeleton-title" /><span className="talk-skeleton-line" /><span className="talk-skeleton-line short" /><span className="talk-skeleton-play" />

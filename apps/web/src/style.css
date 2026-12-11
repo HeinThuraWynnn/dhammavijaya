@@ -1284,3 +1284,13 @@ main:has(.book-reader) { max-width:74rem; }
   .book-reader details form { gap:.45rem; padding-top:.4rem; }
   .book-reader details textarea { min-height:3.5rem; }
 }
+
+/* Keep the embedded player mounted while it is minimized. */
+.talk-player-overlay.is-minimized { position:fixed; inset:auto 1rem calc(5.5rem + env(safe-area-inset-bottom)) auto; display:block; width:min(15rem, calc(100vw - 2rem)); padding:0; background:transparent; pointer-events:none; }
+.talk-player-overlay.is-minimized .floating-talk { width:100%; padding:.5rem; pointer-events:auto; }
+.talk-player-overlay.is-minimized .floating-talk-mini { display:block; }
+.talk-player-overlay.is-minimized .floating-talk header { margin-bottom:.4rem; gap:.3rem; }
+.talk-player-overlay.is-minimized .floating-talk strong { font-size:.78rem; }
+.talk-player-overlay.is-minimized .floating-talk header button { min-width:2rem; min-height:2rem; }
+.talk-player-overlay.is-minimized .talk-player-actions { display:none; }
+@media (min-width:768px) { .talk-player-overlay.is-minimized { position:absolute; right:.75rem; bottom:5.5rem; width:min(14rem, calc(100% - 1.5rem)); } }
