@@ -65,7 +65,6 @@ body:not(.landing-page) footer nav { display: flex; gap: 1.2rem; flex-wrap: wrap
 .preview-row small { color: #8a8477; font-size: .73rem; }
 .preview-arrow { margin-left: auto; color: #a79674; }
 .preview-foot { display: flex; justify-content: space-between; margin-top: .35rem; padding-top: .7rem; border-top: 1px solid #eee8dc; color: #918873; font-size: .68rem; }
-.art-caption { position: absolute; right: .1rem; bottom: 1rem; color: #887b61; font: italic .9rem Georgia,serif; }
 .feature-section { padding-top: clamp(4rem, 9vw, 7rem); }
 .section-heading { display: grid; justify-items: center; text-align: center; }
 .section-heading .eyebrow { margin-bottom: .65rem; }
@@ -102,7 +101,6 @@ body:not(.landing-page) footer nav { display: flex; gap: 1.2rem; flex-wrap: wrap
   .art-emblem { top:.25rem; }
   .art-glow { inset: .25rem 1rem 2.5rem; }
   .app-preview-card { top:10rem; width: min(86%, 23rem); }
-  .art-caption { right: .8rem; bottom:.1rem; }
   .feature-section { padding-top: 3.6rem; }
   .landing-features { grid-template-columns: 1fr; gap: .75rem; }
   .landing-features article { min-height: 0; padding: 1.1rem; }
