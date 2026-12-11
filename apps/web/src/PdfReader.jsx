@@ -123,7 +123,7 @@ export default function PdfReader({ book, my, close, saveReading }) {
     {error && <p role="alert">{my ? 'PDF စာမျက်နှာ ဖွင့်မရပါ။' : 'Unable to open this PDF page.'}</p>}
     {!painted && !error && <ReaderLoading my={my} progress={loadProgress} />}
     <div className={'pdf-stage' + (!painted ? ' is-loading' : '')} ref={stage} aria-label={my ? 'စာမျက်နှာ' : 'PDF page'} />
-    {pdf && <details><summary>{my ? 'တစ်ခန်းဖတ်ပြီး မှတ်စုရေးမယ်' : 'Record a finished chapter'}</summary>
+    {pdf && painted && <details><summary>{my ? 'တစ်ခန်းဖတ်ပြီး မှတ်စုရေးမယ်' : 'Record a finished chapter'}</summary>
       <form onSubmit={reflect} onChange={() => setSaved(false)}>
         <label>{my ? 'အခန်း' : 'Chapter'} <input required name="chapter" maxLength="160" /></label>
         <label>{my ? 'ဖတ်ပြီး မှတ်သားမိတာ' : 'What you learned'} <textarea required name="note" maxLength="3000" /></label>
