@@ -588,17 +588,17 @@ form { display: grid; gap: var(--space-4); }
 
 /* Dedication screen */
 .dedication {
-  min-height: 100svh;
+  min-height: 100%;
   display: grid;
-  grid-template-rows: auto auto auto 1fr;
+  grid-template-rows: auto auto auto auto;
   justify-items: center;
   align-content: center;
-  gap: var(--space-4);
+  gap: clamp(0.5rem, 1.5svh, 0.85rem);
   text-align: center;
-  padding: max(var(--space-6), env(safe-area-inset-top)) var(--space-4) max(var(--space-6), env(safe-area-inset-bottom));
+  padding: max(var(--space-4), env(safe-area-inset-top)) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
 }
 
-.dedication-top { align-self: end; }
+.dedication-top { align-self: center; }
 .dedication-logo { display: block; object-fit: contain; }
 .dedication-figure {
   margin: 0;
@@ -609,7 +609,7 @@ form { display: grid; gap: var(--space-4); }
 }
 .dedication-portrait {
   display: block;
-  height: min(32svh, 15.5rem);
+  height: min(29svh, 13rem);
   aspect-ratio: 633 / 925;
   width: auto;
   max-width: 100%;
@@ -618,8 +618,11 @@ form { display: grid; gap: var(--space-4); }
 }
 .dedication-title h1 { font-size: clamp(1.4rem, 5vw, 2.05rem); line-height: 1.4; }
 .dedication-title h1 span { font-family: var(--font-sans); font-size: 0.9em; color: var(--ink-secondary); }
-.dedication-footer { align-self: end; max-width: 34rem; color: var(--ink-secondary); }
-.dedication-footer p { font-size: 0.9rem; line-height: 1.75; margin: 0.4rem 0; }
+.dedication-title { margin:0; }
+.dedication-title h1 { margin:.15rem 0; line-height:1.25; }
+.dedication-footer { align-self: center; max-width: 34rem; color: var(--ink-secondary); }
+.dedication-footer p { font-size: 0.9rem; line-height: 1.55; margin: 0.25rem 0; }
+.dedication-footer p[lang="my"] { line-height:1.65; }
 .footer-credit { color: var(--ink-muted); font-size: 0.85rem; margin-top: var(--space-3); }
 
 /* Today & Setup */
