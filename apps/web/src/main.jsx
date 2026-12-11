@@ -9,7 +9,7 @@ import { ActiveMeditation, PracticeCompletion } from './PracticeSession.jsx';
 import { IconDhamma, IconJournal, IconLotus, IconToday, IconTalks } from './Icons.jsx';
 import { OfflineBanner, SegmentedControl } from './ui.jsx';
 import { copy } from './copy.js';
-import { burmeseNumber, currentMeritRound, finish, localDay, meritActions, meritCategories, recordMeritPractice, recordQualifyingTimerPractice, startMeritRound, reconcile, todayTotalMs } from '@repo/shared';
+import { burmeseNumber, currentMeritRound, finish, localDay, meritActions, meritCategories, meritLotusCounts, recordMeritPractice, recordQualifyingTimerPractice, reconcile, reconcileMeritRounds, startMeritRound, todayTotalMs } from '@repo/shared';
 import { updatePractice } from './storage.js';
 import './style.css';
 
@@ -23,11 +23,11 @@ const navTabs = [
   { id: 'books', view: 'dhamma', section: 'books', Icon: IconDhamma },
 ];
 
-function ring(audio) {
-  if (audio?.state !== 'running') return;
+function ring(audio, delay = 0) {
+  if (!audio || audio.state === 'closed') return null;
   const tone = audio.createOscillator();
   const envelope = audio.createGain();
-  const start = audio.currentTime;
+  const start = audio.currentTime + Math.max(0, delay);
   tone.type = 'sine';
   tone.frequency.value = 528;
   envelope.gain.setValueAtTime(0, start);
@@ -36,6 +36,7 @@ function ring(audio) {
   tone.connect(envelope).connect(audio.destination);
   tone.start(start);
   tone.stop(start + 1.2);
+  return tone;
 }
 
 function App() {
@@ -55,30 +56,29 @@ function App() {
   const [bell, setBell] = useState(true);
   const [state, setState] = useState(null);
   const [lastFinished, setLastFinished] = useState(null);
-  const [todayDay, setTodayDay] = useState(() => localDay(Date.now()));
+  const [todayNow, setTodayNow] = useState(() => Date.now());
+  const todayDay = localDay(todayNow);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const audio = useRef(null);
   const audibleSession = useRef(null);
+  const scheduledBell = useRef(null);
   const channel = useRef(null);
   const t = copy[language];
   const active = state?.active;
 
   async function sync(update) {
     let recoveredSession = null;
-    const operation = update ?? ((previous) => {
-      const next = reconcile(previous, Date.now());
-      if (next !== previous && previous.active && !next.active && next.history[0]?.id === previous.active.id) {
-        recoveredSession = next.history[0];
-      }
-      return next;
-    });
     try {
-      const saved = await updatePractice(operation);
-      const next = recoveredSession ? recordQualifyingTimerPractice(saved, recoveredSession) : saved;
-      if (next !== saved) await updatePractice(() => next);
+      const next = await updatePractice(previous => {
+        const normalized = reconcileMeritRounds(previous);
+        if (update) return reconcileMeritRounds(update(normalized));
+        const recovered = reconcile(normalized, Date.now());
+        if (normalized.active && !recovered.active) recoveredSession = recovered.history[0];
+        return recoveredSession ? recordQualifyingTimerPractice(recovered, recoveredSession) : recovered;
+      });
       setState(next);
-      setTodayDay(localDay(Date.now()));
+      setTodayNow(Date.now());
       setError(false);
       if (recoveredSession) setLastFinished(recoveredSession);
       return next;
@@ -122,10 +122,7 @@ function App() {
     });
     if (!next || !finishedSession) return;
     setLastFinished(finishedSession);
-    if (audibleSession.current === active.id && document.visibilityState === 'visible'
-        && Date.now() - active.deadline < 1000) {
-      ring(audio.current);
-    }
+    scheduledBell.current = null;
     channel.current?.postMessage('changed');
   }
 
@@ -152,12 +149,19 @@ function App() {
         active: { id, kind, localDay: localDay(startedAt), startedAt, deadline: startedAt + duration * 60_000 },
       };
     });
+    if (next?.active?.id === id && bell && audio.current) {
+      scheduledBell.current = ring(audio.current, (next.active.deadline - Date.now()) / 1000);
+    }
     if (next) channel.current?.postMessage('changed');
     setBusy(false);
   }
 
   async function stop() {
     if (!active) return;
+    if (scheduledBell.current) {
+      try { scheduledBell.current.stop(); } catch { /* Already played. */ }
+      scheduledBell.current = null;
+    }
     setBusy(true);
     let stoppedSession = null;
     const next = await sync((current) => {
@@ -190,14 +194,16 @@ function App() {
   }
 
   const todayMs = todayTotalMs(state?.history ?? [], todayDay);
-  const round = state && currentMeritRound(state, Date.now());
+  const round = state && currentMeritRound(state, todayNow);
   const roundLabels = language === 'my'
     ? { sila:'သီလ', saddha:'သဒ္ဓါ', viriya:'ဝီရိယ', panna:'ပညာ', samadhi:'သမာဓိ', sati:'သတိ' }
     : { sila:'Ethical conduct', saddha:'Confidence', viriya:'Energy', panna:'Wisdom', samadhi:'Concentration', sati:'Mindfulness' };
-  const myOrdinals = ['ပထမ','ဒုတိယ','တတိယ','စတုတ္ထ','ပဉ္စမ','ဆဋ္ဌမ'];
-  const roundHeading = round?.rounds.length > 1
-    ? language === 'my' ? `${burmeseNumber(round.rounds.length - 1)} ကြော့ပြည့် · ${myOrdinals[Math.min(round.rounds.length - 1, 5)]}အကြော့ ${burmeseNumber(round.count)}/၆` : `${round.rounds.length - 1} rounds complete · Round ${round.rounds.length} ${round.count}/6`
-    : language === 'my' ? `${myOrdinals[0]}အကြော့ · ${burmeseNumber(round?.count ?? 0)}/၆` : `Round 1 · ${round?.count ?? 0}/6`;
+  const completedRounds = meritLotusCounts(state).get(todayDay) ?? 0;
+  const roundIndex = round?.rounds.length || 1;
+  const roundCount = round?.count ?? 0;
+  const roundHeading = language === 'my'
+    ? `${burmeseNumber(completedRounds)} ကြော့ပြည့် · အကြော့ ${burmeseNumber(roundIndex)} · ${burmeseNumber(roundCount)}/၆`
+    : `${completedRounds} rounds complete · Round ${roundIndex} · ${roundCount}/6`;
   const locale = language === 'my' ? 'my-MM' : 'en';
   const number = new Intl.NumberFormat(locale);
   const setupTime = `${String(Math.floor(duration / 60)).padStart(2, '0')}:${String(duration % 60).padStart(2, '0')}`;
@@ -367,15 +373,16 @@ function App() {
               </section>}
           </>
         ) : view === 'lotus' ? (
-          state && <Lotus state={state} language={language} save={saveMerit} initialActivity={meritActivity} onNavigate={(target, section) => { if (section) setLibrarySection(section); setView(target); }} />
+          state && <Lotus now={todayNow} state={state} language={language} save={saveMerit} initialActivity={meritActivity} onNavigate={(target, section) => { if (section) setLibrarySection(section); setView(target); }} />
         ) : view === 'dhamma' ? (
           <DhammaSearch key={librarySection} initialSection={librarySection} onPreview={(row, noteAction) => setTalk({ ...row, noteAction })} t={t} my={language === 'my'} saveReading={saveMerit} onRecordListening={async (row, note) => {
             const now = Date.now();
-            await sync(current => {
-              const currentRound = currentMeritRound(current, now);
-              const base = currentRound.round && currentRound.count === 6 ? startMeritRound(current, now, `round-${crypto.randomUUID()}`) : current;
-              return recordMeritPractice(base, { id: crypto.randomUUID(), category: 'viriya', kind: 'listening', detail: row.title, note, recordedAt: now, startRoundIfNeeded: true });
-            });
+            const id = crypto.randomUUID();
+            const saved = await sync(current => recordMeritPractice(current, {
+              id, category: 'viriya', kind: 'listening', detail: row.title, note, recordedAt: now, startRoundIfNeeded: true,
+            }));
+            if (saved) channel.current?.postMessage('changed');
+            return Boolean(saved);
           }} />
         ) : (
           <JournalView state={state} language={language} t={t} onGoToday={() => setView('today')} />

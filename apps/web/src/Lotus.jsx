@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { localDay, lotusRecord, seedKeys, meritActions, recordMeritPractice } from '@repo/shared';
+import { localDay, lotusRecord, meritLotusCounts, seedKeys, recordMeritPractice } from '@repo/shared';
 import { Dialog } from './ui.jsx';
 
 const appAsset = (path) => `${import.meta.env.BASE_URL}${path}`;
@@ -9,16 +9,16 @@ const names = {
   en: ['Sīla', 'Paññā', 'Saddhā', 'Vīriya', 'Sati', 'Samādhi'],
 };
 
-export default function Lotus({ state, save, language, initialActivity = 'precepts', onNavigate }) {
+export default function Lotus({ state, now, save, language, initialActivity = 'precepts', onNavigate }) {
   const my = language === 'my';
   const label = (mm, en) => my ? mm : en;
   const [activity, setActivity] = useState(initialActivity);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [formOpen, setFormOpen] = useState(false);
-  const data = lotusRecord(state);
-  const earned = data.flowers.find(flower => flower.day === localDay(Date.now()));
-  const illuminated = earned ? seedKeys : Object.keys(data.pending);
+  const data = lotusRecord(state, now);
+  const earned = meritLotusCounts(state).get(localDay(now)) ?? 0;
+  const illuminated = seedKeys.filter(seed => data.today.has(seed));
   const choices = {
     precepts: label('သီလခံယူခြင်း', 'Undertaking precepts'),
     reading: label('တစ်ခန်းဖတ်ပြီး မှတ်သားခြင်း', 'Chapter and reflection'),
@@ -56,7 +56,8 @@ export default function Lotus({ state, save, language, initialActivity = 'precep
           className={'emblem-section region-' + key + (illuminated.includes(key) ? ' is-lit' : '')} />)}
       </div>
       <div className="merit-caption" role="status">
-        <span>{label('ယနေ့ မပြည့်သေးသော ကုသိုလ်မျိုးစေ့ ကြာပန်းများကို နောက်နေ့တွင် ဆက်လက်စုဆောင်းနိုင်ပါသည်။', 'Seeds carry forward until all six form a lotus.')}</span>
+        <strong>{label(`ယနေ့ ကြာပန်း ${new Intl.NumberFormat('my-MM').format(earned)} ပွင့်`, `Today: ${earned} ${earned === 1 ? 'lotus' : 'lotuses'}`)}</strong>
+        <span>{label('တစ်နေ့တည်း ကုသိုလ်မျိုးစေ့ ၆ ခု ပြည့်တိုင်း ကြာပန်းတစ်ပွင့် ရရှိပါသည်။', 'Each round of six seeds in a day earns one lotus.')}</span>
       </div>
     </div>
     <nav className="merit-guide" aria-label={label('ကုသိုလ်ပြုရန် လမ်းညွှန်', 'Ways to make merit')}>

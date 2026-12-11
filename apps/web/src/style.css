@@ -1108,6 +1108,13 @@ dialog::backdrop {
 }
 .dv-dialog-header h2 { margin: 0; font-size: 1.15rem; }
 .dv-dialog-body { padding: var(--space-5); display: grid; gap: var(--space-4); }
+.listening-note-dialog { width:min(25rem, calc(100vw - 2rem)); }
+.listening-note-dialog .dv-dialog-body { padding:1rem; }
+.listening-note-dialog form { display:grid; gap:1rem; width:100%; }
+.listening-note-dialog form p { margin:0; color:var(--ink-secondary); overflow-wrap:anywhere; }
+.listening-note-dialog form label { display:grid; gap:.4rem; width:100%; font-weight:600; }
+.listening-note-dialog textarea { display:block; width:100%; min-height:8rem; padding:.75rem; border:1px solid var(--border-control); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink-primary); resize:vertical; }
+.listening-note-dialog .dv-dialog-body form button.primary { width:100%; max-width:none; background:var(--accent-primary); border-color:var(--accent-primary); color:var(--ink-inverse); }
 
 @media (prefers-reduced-motion: reduce) {
   .emblem-section,
@@ -1277,3 +1284,13 @@ main:has(.book-reader) { max-width:74rem; }
   .book-reader details form { gap:.45rem; padding-top:.4rem; }
   .book-reader details textarea { min-height:3.5rem; }
 }
+
+/* Keep the embedded player mounted while it is minimized. */
+.talk-player-overlay.is-minimized { position:fixed; inset:auto 1rem calc(5.5rem + env(safe-area-inset-bottom)) auto; display:block; width:min(15rem, calc(100vw - 2rem)); padding:0; background:transparent; pointer-events:none; }
+.talk-player-overlay.is-minimized .floating-talk { width:100%; padding:.5rem; pointer-events:auto; }
+.talk-player-overlay.is-minimized .floating-talk-mini { display:block; }
+.talk-player-overlay.is-minimized .floating-talk header { margin-bottom:.4rem; gap:.3rem; }
+.talk-player-overlay.is-minimized .floating-talk strong { font-size:.78rem; }
+.talk-player-overlay.is-minimized .floating-talk header button { min-width:2rem; min-height:2rem; }
+.talk-player-overlay.is-minimized .talk-player-actions { display:none; }
+@media (min-width:768px) { .talk-player-overlay.is-minimized { position:absolute; right:.75rem; bottom:5.5rem; width:min(14rem, calc(100% - 1.5rem)); } }

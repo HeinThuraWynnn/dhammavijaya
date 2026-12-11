@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import { burmeseNumber, colors, localDay, type PracticeState } from '@repo/shared';
+import { burmeseNumber, colors, localDay, meritLotusCounts, parseLocalDay, type PracticeState } from '@repo/shared';
 import type { Language } from './LanguageToggle';
 
 type Section = 'practice' | 'merit' | 'flowers';
@@ -49,7 +49,7 @@ export default function JournalOverview({ practice, language, now }: { practice?
     ...(practice?.history ?? []).filter(item => !activityIds.has(`timer-${item.id}`)).map(item => ({ id: `session-${item.id}`, kind: item.kind, day: item.localDay, detail: undefined, note: undefined, timestamp: item.startedAt })),
   ];
   const chosen = range(period, anchor);
-  const inRange = (value: string) => value >= chosen.start && value <= chosen.end && (!day || day === value);
+  const inRange = (value: string) => parseLocalDay(value).getTime() >= parseLocalDay(chosen.start).getTime() && parseLocalDay(value).getTime() <= parseLocalDay(chosen.end).getTime() && (!day || day === value);
   const sessions = (practice?.history ?? []).filter(item => inRange(item.localDay));
   const merit = entries.filter(item => inRange(item.day)).sort((a, b) => b.day.localeCompare(a.day) || b.timestamp - a.timestamp);
   const minutes = Math.round(sessions.reduce((sum, item) => sum + Math.max(0, item.endedAt - item.startedAt), 0) / 60000);
@@ -65,7 +65,9 @@ export default function JournalOverview({ practice, language, now }: { practice?
   const names: Record<string, string> = my ? { precepts: 'သီလခံယူခြင်း', sitting: 'ထိုင်တရား', walking: 'စင်္ကြံတရား', listening: 'တရားနာခြင်း', reading: 'တရားစာပေဖတ်ခြင်း', offering: 'အလှူပြုခြင်း' } : { precepts: 'Precepts', sitting: 'Sitting meditation', walking: 'Walking meditation', listening: 'Listening', reading: 'Reading', offering: 'Offering' };
   const sectionNames = my ? ['တရားအားထုတ်မှု', 'ကုသိုလ်မှတ်တမ်း', 'ကုသိုလ်မျိုးစေ့ ကြာပန်းများ'] : ['Practice', 'Merit', 'Lotuses'];
   const timeFmt = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-  const flowerCount = (key: string) => (practice?.meritRounds ?? []).filter(round => round.completedAt && localDay(round.completedAt) === key).length;
+  const lotusCounts = meritLotusCounts(practice);
+  const flowerCount = (key: string) => lotusCounts.get(key) ?? 0;
+  const flowerDays = [...lotusCounts.keys()].filter(inRange).map(dateFromKey).sort((a, b) => b.getTime() - a.getTime());
   const num = (value: number | string) => my ? String(value).replace(/[0-9]/g, digit => burmeseNumber(Number(digit))) : String(value);
   const sessionDuration = (value: number) => {
     const minutes = Math.round(Math.max(0, value) / 60000);
@@ -101,7 +103,7 @@ export default function JournalOverview({ practice, language, now }: { practice?
       {section === 'flowers' ? <View style={s.card}>
         <Text style={s.title}>{my ? 'ကုသိုလ်မျိုးစေ့ ကြာပန်းများ' : 'Merit seed lotuses'}</Text>
         <Text style={s.muted}>{my ? 'ကုသိုလ်မျိုးစေ့ ၆ ခု ပြည့်တိုင်း ကြာပန်းတစ်ပွင့်' : 'One lotus for each completed round of six seeds'}</Text>
-        {(period === 'today' ? [anchor] : (period === 'week' ? weekDays : [...new Set((practice?.meritRounds ?? []).filter(round => round.completedAt && inRange(localDay(round.completedAt))).map(round => localDay(round.completedAt!)))].sort().map(dateFromKey))).map(date => { const key = localDay(date.getTime()); const count = flowerCount(key); return <View key={key} style={s.flowerRow}><Text style={s.dayLabel}>{fmt.format(date)}</Text><View style={s.flowerIcons}>{Array.from({ length: Math.min(count, 6) }, (_, i) => <Image key={i} source={require('./assets/splash-icon.png')} style={s.flower} />)}<Text style={s.flowerCount}>{count ? `× ${num(count)}` : '—'}</Text></View></View>; })}
+        {(period === 'today' ? [anchor] : (period === 'week' ? weekDays : flowerDays)).map(date => { const key = localDay(date.getTime()); const count = flowerCount(key); return <View key={key} style={s.flowerRow}><Text style={s.dayLabel}>{fmt.format(date)}</Text><View style={s.flowerIcons}>{Array.from({ length: Math.min(count, 6) }, (_, i) => <Image key={i} source={require('./assets/splash-icon.png')} style={s.flower} />)}<Text style={s.flowerCount}>{count ? `× ${num(count)}` : '—'}</Text></View></View>; })}
       </View> : <>
         <Text style={s.title}>{section === 'practice' ? (my ? 'အားထုတ်မှုမှတ်တမ်း' : 'Practice history') : (my ? 'ကုသိုလ်မှတ်တမ်း' : 'Merit history')}</Text>
         {section === 'practice' ? sessions.map(item => <Accordion key={item.id} title={names[item.kind]} time={num(timeFmt.format(item.startedAt))} subtitle={sessionDuration(item.endedAt - item.startedAt)} note={item.note} />) : merit.map(item => <Accordion key={item.id} title={names[item.kind] || item.kind} time={item.timestamp ? num(timeFmt.format(item.timestamp)) : undefined} subtitle={detailLabel(item.kind, item.detail)} note={item.note} />)}

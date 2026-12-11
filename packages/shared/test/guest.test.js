@@ -17,5 +17,26 @@ test('moves only today’s finished guest records, preserving both accounts and 
   assert.deepEqual(result.account.history.map(row => row.id), ['existing', 'today']);
   assert.deepEqual(result.account.merit, [entry]);
   assert.deepEqual(transferGuestDay(guest, result.account, day), result);
-  assert.ok(lotusRecord(result.account).pending.viriya);
+  assert.ok(lotusRecord(result.account, new Date(2026, 11, 1, 12).getTime()).pending.samadhi);
+});
+
+test('transfers the saved guest lotus and its activities exactly once', () => {
+  const day = '2026-12-11';
+  const previousDay = '2026-12-10';
+  const recordedAt = new Date(2026, 11, 11, 12).getTime();
+  const guest = {
+    active: null, history: [],
+    meritRounds: [
+      { id: 'old-round', day: previousDay, startedAt: recordedAt - 86_400_000 },
+      { id: 'completed-guest', day, startedAt: recordedAt, completedAt: recordedAt + 5 },
+    ],
+    meritActivities: [{ id: 'guest-note', day, roundId: 'completed-guest', recordedAt, kind: 'reading', category: 'panna', note: 'reflection' }],
+  };
+  const account = { active: null, history: [] };
+  const result = transferGuestDay(guest, account, day);
+  assert.equal(result.account.meritRounds[0].id, 'completed-guest');
+  assert.equal(result.account.meritActivities[0].note, 'reflection');
+  assert.deepEqual(result.guest.meritRounds.map(row => row.id), ['old-round']);
+  assert.equal(result.guest.meritActivities.length, 0);
+  assert.deepEqual(transferGuestDay(guest, result.account, day), result);
 });

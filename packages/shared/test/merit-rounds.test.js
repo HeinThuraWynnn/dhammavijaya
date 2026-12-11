@@ -41,7 +41,7 @@ test('restart keeps completed rounds and partial second round; next local day is
   assert.equal(state.meritRounds[0].completedAt > 0, true);
 });
 
-test('only completed qualifying timer sessions fill their mapped category once', () => {
+test('a completed qualifying timer fills its practice seed exactly once', () => {
   const base = { active: null, history: [], meritRounds: [], meritActivities: [] };
   const session = { id: 'timer-one', kind: 'walking', localDay: '2026-12-3', startedAt: now, endedAt: now + 600_000, completed: true };
   const abandoned = recordQualifyingTimerPractice(base, { ...session, completed: false });

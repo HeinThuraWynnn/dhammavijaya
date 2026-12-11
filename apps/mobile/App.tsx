@@ -6,7 +6,9 @@ import { AppState, Image, Keyboard, KeyboardAvoidingView, Linking, Modal, Platfo
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as Application from 'expo-application';
-import { burmeseNumber, colors, createCatalogClient, currentMeritRound, finish, hostedApiOrigin, localDay, lotusRecord, radii, recordMeritPractice, recordQualifyingTimerPractice, reconcile, reconcileMeritRounds, seedKeys, spacing, startMeritRound, touchTargets, typography } from '@repo/shared';
+import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
+import { useKeepAwake } from 'expo-keep-awake';
+import { burmeseNumber, colors, createCatalogClient, currentMeritRound, finish, hostedApiOrigin, localDay, lotusRecord, meritLotusCounts, radii, recordMeritPractice, recordQualifyingTimerPractice, reconcile, reconcileMeritRounds, seedKeys, spacing, startMeritRound, touchTargets, typography } from '@repo/shared';
 import type { PracticeSession, PracticeState, PracticeUpdate, Catalogs } from '@repo/shared';
 import { ActiveSession, CompletionCard } from './ActiveSession';
 import { IconAccount, IconBooks, IconJournal, IconMeditation, IconTalks } from './Icons';
@@ -158,6 +160,13 @@ export default function App() {
   </SafeAreaProvider>;
 }
 
+const meditationChime = require('./assets/meditation-chime.wav');
+
+function KeepMeditationScreenAwake() {
+  useKeepAwake('meditation-countdown');
+  return null;
+}
+
 function PracticeApp({ accountId, openAccount, language, setLanguage }: { accountId?: string; openAccount: () => void; language: Language; setLanguage: (language: Language) => void }) {
   const { height: windowHeight } = useWindowDimensions();
   const compact = windowHeight < 760;
@@ -200,8 +209,8 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
   const merit = meritLabels[language];
   const todayDay = localDay(todayNow);
   const lotus = practice && lotusRecord(practice, todayNow);
-  const earnedToday = lotus?.flowers.some(flower => flower.day === todayDay);
-  const litSeeds = earnedToday ? seedKeys : seedKeys.filter(seed => lotus?.pending[seed]);
+  const earnedToday = meritLotusCounts(practice).get(todayDay) ?? 0;
+  const litSeeds = seedKeys.filter(seed => lotus?.today.has(seed));
   const litNames = litSeeds.map(seed => merit.names[seedKeys.indexOf(seed)]);
 
   const session = practice?.active ?? null;
@@ -239,6 +248,24 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
     if (Keyboard.isVisible()) revealPageInput();
   }
 
+  const chimePlayer = useAudioPlayer(meditationChime);
+  const playCompletionChime = useCallback(async (endedAt: number) => {
+    // A completed timer restored well after its deadline should stay quiet.
+    if (AppState.currentState !== 'active' || Date.now() - endedAt > 3000) return;
+    try {
+      await setAudioModeAsync({ interruptionMode: 'mixWithOthers', playsInSilentMode: false });
+      await chimePlayer.seekTo(0);
+      if (AppState.currentState === 'active') chimePlayer.play();
+    } catch {
+      // An unavailable audio route should not affect the saved session.
+    }
+  }, [chimePlayer]);
+
+  const showCompletedSession = useCallback((finished: PracticeSession) => {
+    setLastFinished(finished);
+    if (finished.completed) void playCompletionChime(finished.endedAt);
+  }, [playCompletionChime]);
+
   const updatePractice = useCallback(async (update: PracticeUpdate) => {
     try {
       const next = await localStorage.updatePractice(update, accountId);
@@ -255,19 +282,17 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
     let recovered: PracticeSession | null = null;
     const next = await updatePractice(state => {
       const now = Date.now();
-      const reconciled = reconcile(state, now);
-      if (reconciled !== state && state.active && !reconciled.active && reconciled.history[0]?.id === state.active.id) {
+      const normalized = reconcileMeritRounds(state);
+      const reconciled = reconcile(normalized, now);
+      if (normalized.active && !reconciled.active) {
         recovered = reconciled.history[0];
+        return recordQualifyingTimerPractice(reconciled, recovered);
       }
-      return reconcileMeritRounds(reconciled);
+      return reconciled;
     });
-    if (next && recovered) {
-      const credited = await updatePractice(state => recordQualifyingTimerPractice(state, recovered!));
-      setLastFinished(recovered);
-      return credited ?? next;
-    }
+    if (next && recovered) showCompletedSession(recovered);
     return next;
-  }, [updatePractice]);
+  }, [showCompletedSession, updatePractice]);
 
   useEffect(() => {
     if (!session || tab === 'meditation') return;
@@ -352,16 +377,12 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
       const noted = discussionNote.trim() ? { ...finished, history: [stoppedSession, ...finished.history.slice(1)] } : finished;
       return recordQualifyingTimerPractice(noted, stoppedSession);
     });
-    if (next && stoppedSession) setLastFinished(stoppedSession);
+    if (next && stoppedSession) showCompletedSession(stoppedSession);
     setBusy(false);
   }
 
   async function handleComplete() {
-    const finished = await refresh();
-    if (finished?.history[0]) await updatePractice(state => {
-      const session = finished.history[0];
-      return recordQualifyingTimerPractice(state, session);
-    });
+    await refresh();
   }
 
   const canSaveMerit = Boolean(practice && !busy && !storageError &&
@@ -397,6 +418,7 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
 
   return (
     <SafeAreaView style={styles.root}>
+      {session && tab === 'meditation' && <KeepMeditationScreenAwake />}
       <StatusBar style="dark" />
       <KeyboardAvoidingView behavior="padding" style={styles.screen}>
       <ScrollView ref={pageScroll} alwaysBounceVertical={false} key={tab} style={styles.screen} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.page, compact && styles.compactPage, activeMeditation && styles.timerPage]}
@@ -438,7 +460,8 @@ function PracticeApp({ accountId, openAccount, language, setLanguage }: { accoun
         </> : showMerit ? <>
           <View style={styles.meritIntro}>
             <MeritEmblem lit={litSeeds} label={litNames.join(', ') || merit.empty} />
-            <Text style={[styles.muted, styles.meritCaption]}>{language === 'my' ? 'ယနေ့ မပြည့်သေးသော ကုသိုလ်မျိုးစေ့ ကြာပန်းများကို နောက်နေ့တွင် ဆက်လက်စုဆောင်းနိုင်ပါသည်။' : 'Seeds carry forward until all six form a lotus.'}</Text>
+            <Text accessibilityLiveRegion="polite" style={styles.cardHeading}>{language === 'my' ? `ယနေ့ ကြာပန်း ${burmeseNumber(earnedToday)} ပွင့်` : `Today: ${earnedToday} ${earnedToday === 1 ? 'lotus' : 'lotuses'}`}</Text>
+            <Text style={[styles.muted, styles.meritCaption]}>{language === 'my' ? 'တစ်နေ့တည်း ကုသိုလ်မျိုးစေ့ ၆ ခု ပြည့်တိုင်း ကြာပန်းတစ်ပွင့် ရရှိပါသည်။' : 'Each round of six seeds in a day earns one lotus.'}</Text>
           </View>
           <View style={styles.practice}>
             <Text style={styles.cardHeading}>{language === 'my' ? 'ကုသိုလ်ပြုရန် လမ်းညွှန်' : 'Ways to make merit'}</Text>

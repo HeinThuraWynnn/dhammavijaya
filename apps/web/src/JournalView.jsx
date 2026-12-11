@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { localDay, parseLocalDay, sessionDurationMs } from '@repo/shared';
+import { localDay, meritLotusCounts, parseLocalDay, sessionDurationMs } from '@repo/shared';
 import { StateBlock } from './ui.jsx';
 import { formatMinutes } from './PracticeSession.jsx';
 
@@ -43,7 +43,7 @@ export default function JournalView({ state, language, t, onGoToday }) {
   ];
   const range = getRange(period, anchor);
   const dayKey = date => localDay(date.getTime());
-  const inRange = key => key >= range.start && key <= range.end && (period !== 'day' || key === selectedDay);
+  const inRange = key => parseLocalDay(key) >= parseLocalDay(range.start) && parseLocalDay(key) <= parseLocalDay(range.end) && (period !== 'day' || key === selectedDay);
   const filteredSessions = sessions.filter(item => inRange(item.localDay));
   const filteredEntries = entries.filter(item => inRange(item.day)).sort((a, b) => b.day.localeCompare(a.day) || b.timestamp - a.timestamp);
   const activityDays = new Set([...sessions.map(item => item.localDay), ...entries.map(item => item.day)]);
@@ -54,7 +54,8 @@ export default function JournalView({ state, language, t, onGoToday }) {
   const calendar = Array.from({ length: leading + monthDays }, (_, i) => i < leading ? null : new Date(anchor.getFullYear(), anchor.getMonth(), i - leading + 1));
   const weekStart = startDay(anchor);
   weekStart.setDate(weekStart.getDate() - (weekStart.getDay() + 6) % 7);
-  const dates = monthOpen ? calendar : Array.from({ length: 7 }, (_, i) => { const date = new Date(weekStart); date.setDate(date.getDate() + i); return date; });
+  const weekDates = Array.from({ length: 7 }, (_, i) => { const date = new Date(weekStart); date.setDate(date.getDate() + i); return date; });
+  const dates = monthOpen ? calendar : weekDates;
   const labels = language === 'my'
     ? { periods: ['နေ့', 'အပတ်', 'လ', 'နှစ်'], sections: ['တရားအားထုတ်မှု', 'ကုသိုလ်မှတ်တမ်း', 'ကုသိုလ်မျိုးစေ့ ကြာပန်းများ'], previous: 'ယခင်ကာလ', next: 'နောက်ကာလ', empty: 'ဤကာလအတွက် မှတ်တမ်း မရှိသေးပါ။', round: 'အကြော့', noRecords: 'မှတ်တမ်းမရှိသေးပါ။' }
     : { periods: ['Day', 'Week', 'Month', 'Year'], sections: ['Practice', 'Merit history', 'Merit lotuses'], previous: 'Previous period', next: 'Next period', empty: 'ဤကာလအတွက် မှတ်တမ်း မရှိသေးပါ။', round: 'Round', noRecords: 'No records in this period.' };
@@ -70,7 +71,8 @@ export default function JournalView({ state, language, t, onGoToday }) {
 
   if (!state) return <StateBlock kind="loading" message={t.loading} />;
   const dayDate = key => parseLocalDay(key);
-  const flowerDays = [...new Set((state.meritRounds ?? []).filter(round => round.completedAt && inRange(localDay(round.completedAt))).map(round => localDay(round.completedAt)))].sort().reverse();
+  const lotusCounts = meritLotusCounts(state);
+  const flowerDays = [...lotusCounts.keys()].filter(inRange).sort((a, b) => dayDate(b) - dayDate(a));
   const summary = section === 'practice'
     ? `${number.format(Math.round(filteredSessions.reduce((sum, item) => sum + sessionDurationMs(item), 0) / 60000))} ${language === 'my' ? 'မိနစ်' : 'min'} · ${number.format(filteredSessions.length)} ${language === 'my' ? 'ကြိမ်' : 'sessions'}`
     : section === 'merit' ? `${number.format(filteredEntries.length)} ${language === 'my' ? 'ခု' : 'records'}` : '';
@@ -89,7 +91,7 @@ export default function JournalView({ state, language, t, onGoToday }) {
     <div className="journal-tabs" role="tablist">{sections.map((key, i) => <button key={key} type="button" role="tab" aria-selected={section === key} onClick={() => setSection(key)}>{labels.sections[i]}</button>)}</div>
     <section className="journal-calendar" aria-label={labels.sections[sections.indexOf(section)]}>
       <header><button type="button" onClick={() => setMonthOpen(!monthOpen)}>{fmt.format(anchor)} {monthOpen ? '⌃' : '⌄'}</button><div><button type="button" aria-label={labels.previous} onClick={() => shift(-1)}>‹</button><button type="button" aria-label={labels.next} onClick={() => shift(1)}>›</button></div></header>
-      <div className="journal-calendar-grid">{(language === 'my' ? ['တ','အ','ဗ','ကြာ','သော','စ','နွေ'] : ['M','T','W','T','F','S','S']).map((name, i) => <span className="journal-weekday" key={i}>{name}</span>)}{dates.map((date, i) => <span className="journal-calendar-cell" key={i}>{date && <button type="button" aria-pressed={period === 'day' && selectedDay === dayKey(date)} onClick={() => { setAnchor(date); setSelectedDay(dayKey(date)); setPeriod('day'); setMonthOpen(false); }}>{number.format(date.getDate())}{activityDays.has(dayKey(date)) && <i />}</button>}</span>)}</div>
+      <div className="journal-calendar-grid">{(language === 'my' ? ['တ','အ','ဗ','ကြာ','သော','စ','နွေ'] : ['M','T','W','T','F','S','S']).map((name, i) => <span className="journal-weekday" key={i}>{name}</span>)}{dates.map((date, i) => <span className="journal-calendar-cell" key={i}>{date && <button type="button" aria-pressed={period === 'day' && selectedDay === dayKey(date)} onClick={() => { setAnchor(date); setSelectedDay(dayKey(date)); setPeriod('day'); setMonthOpen(false); }}>{number.format(date.getDate())}{(section === 'lotuses' ? lotusCounts : activityDays).has(dayKey(date)) && <i />}</button>}</span>)}</div>
     </section>
     <div className="journal-filters" role="tablist">{periods.map((value, i) => <button key={value} type="button" role="tab" aria-selected={period === value} onClick={() => { setPeriod(value); if (value === 'day') setSelectedDay(dayKey(anchor)); }}>{labels.periods[i]}</button>)}</div>
     <div className="journal-summary"><span>{dayFormat.format(dayDate(range.start))}{range.start !== range.end ? ` – ${dayFormat.format(dayDate(range.end))}` : ''}</span><strong>{summary}</strong></div>
@@ -101,7 +103,7 @@ export default function JournalView({ state, language, t, onGoToday }) {
     </>}
     {section === 'lotuses' && <>
       <h2 className="journal-list-heading">{labels.sections[2]}</h2>
-      {(period === 'day' ? [anchor] : period === 'week' ? dates : flowerDays.map(dayDate)).map(date => { const key = dayKey(date); const count = (state.meritRounds ?? []).filter(round => round.completedAt && localDay(round.completedAt) === key).length; return <article className="journal-entry journal-lotus-row" key={key}><span>{dayFormat.format(date)}</span><strong>🪷 {count ? `× ${number.format(count)}` : '—'}</strong></article>; })}
+      {(period === 'day' ? [anchor] : period === 'week' ? weekDates : flowerDays.map(dayDate)).map(date => { const key = dayKey(date); const count = lotusCounts.get(key) ?? 0; return <article className="journal-entry journal-lotus-row" key={key}><span>{dayFormat.format(date)}</span><strong>🪷 {count ? `× ${number.format(count)}` : '—'}</strong></article>; })}
       {!flowerDays.length && period !== 'day' && period !== 'week' && <p className="journal-empty">{labels.noRecords}</p>}
     </>}
     {section === 'practice' && !filteredSessions.length && <StateBlock kind="empty" message={labels.empty} actionLabel={t.startPracticeCta} onAction={onGoToday} />}
